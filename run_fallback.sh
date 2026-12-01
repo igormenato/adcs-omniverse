@@ -20,6 +20,10 @@ if ! command -v uv >/dev/null 2>&1; then
   fi
 fi
 
+PYVER="$(tr -d '[:space:]' < "$ROOT/.python-version")"
+echo "[fallback] uv python install ${PYVER} (se downloads=manual)"
+uv python install "$PYVER"
+
 echo "[fallback] uv sync (repo Python; Isaac não entra aqui)"
 if ! uv sync; then
   echo "[fallback] uv sync com bsk falhou — tentando sem Basilisk (PD in-repo)" >&2

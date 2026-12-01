@@ -116,7 +116,7 @@ Basilisk **não** roda `spacecraft` / MuJoCo ao lado do Isaac. Se `bsk` quebrar 
 - **EGL/Vulkan:** se a viewport abre preta, `nvidia-smi` tem que listar a GPU e o ICD deve ser NVIDIA, não Mesa.
 - **Docker:** precisa `--gpus all` e `-e NVIDIA_DRIVER_CAPABILITIES=all`. Ver `Dockerfile` (imagem `nvcr.io/nvidia/isaac-sim:4.5.0`).
 - **Primeira subida:** shader cache, 5–15 min. Disco SSD ajuda.
-- **Python:** não use o 3.12 do sistema nem o `.venv` do uv para Isaac 4.x. Viewport = `.venv-isaac/bin/python`. Fallback/testes = `uv run`.
+- **Python:** não use o 3.12 do sistema nem o `.venv` do uv para Isaac 4.x. Viewport = `.venv-isaac/bin/python`. Fallback/testes = `uv run`. Se `uv sync` disser `python-downloads` = `manual`, rode `uv python install` (baixa o 3.10 de `.python-version`).
 - **RunPod/Vast:** escolha um template Ubuntu 22.04 + driver, não um container CUDA-only sem OpenGL, **ou** use `--livestream`.
 
 ### Docker (alternativa ao `install.sh`; Python do Isaac, não uv)
@@ -135,8 +135,8 @@ docker run --gpus all --rm \
 Repo Python via **uv** (não pip/venv). Isaac não entra neste caminho. Sem uv: `curl -LsSf https://astral.sh/uv/install.sh | sh` (ou `./install.sh`).
 
 ```bash
-uv sync                       # cria .venv a partir de uv.lock / .python-version
-./run_fallback.sh             # uv run python fallback/serve.py
+uv python install && uv sync  # baixa 3.10 se downloads=manual; cria .venv
+./run_fallback.sh             # uv python install + uv run python fallback/serve.py
 # outro terminal:
 uv run python fallback/record_demo.py   # JSON + gráficos em output/
 ```
@@ -176,7 +176,7 @@ assets/CUBESAT.md          # como substituir o placeholder
 ## Testes rápidos
 
 ```bash
-uv sync
+uv python install && uv sync   # .python-version → 3.10 (mesmo com downloads=manual)
 uv run python tests/test_controller.py
 uv run python tests/test_dynamics.py
 uv run python tests/test_mesh.py

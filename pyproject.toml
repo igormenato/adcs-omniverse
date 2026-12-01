@@ -22,3 +22,7 @@ where = ["src"]
 # Repo Python (fallback, tests, record). Isaac Sim 4.5 keeps its own
 # CPython 3.10 in .venv-isaac and is installed with pip, not this env.
 package = true
+# Override a user-level python-downloads = "manual" so `uv sync` can fetch
+# the 3.10 from .python-version. UV_PYTHON_DOWNLOADS still wins; scripts
+# run `uv python install` first for that case.
+python-downloads = "automatic"
