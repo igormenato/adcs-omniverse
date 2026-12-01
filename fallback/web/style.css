@@ -130,6 +130,16 @@ button.tumble { width: 100%; margin: 2px 0 6px; background: #3d1f0a; border-colo
   border-radius: 8px; font-size: 11px; color: var(--dim);
   font-family: var(--mono); letter-spacing: 0.01em;
 }
+#glare {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(
+    circle at var(--gx, 50%) var(--gy, 50%),
+    rgba(255, 224, 160, var(--ga, 0)) 0%,
+    rgba(255, 170, 70, calc(var(--ga, 0) * 0.35)) 18%,
+    transparent 46%
+  );
+  mix-blend-mode: screen;
+}
 @media (max-width: 1100px) {
   #hud { width: 280px; }
   #controls { width: 300px; }

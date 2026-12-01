@@ -11,6 +11,7 @@ import numpy as np
 from adcs_sim.constants import Mode, ModeSource, RW_RPM_MAX
 from adcs_sim.hud_copy import mode_badge, source_badge
 from adcs_sim.math_so3 import angle_between, dcm_bn, normalize, rotate_n_to_b
+from adcs_sim.scene_vis import eclipse_fraction
 
 
 @dataclass
@@ -48,6 +49,8 @@ class Frame:
     mtq_am2: list[float] | None = None
     tau_mtq: list[float] | None = None
     mtq_dumping: bool = False
+    sun_eci: list[float] | None = None
+    eclipse: float = 0.0
 
 
 def sun_error_deg(q: np.ndarray, sun_eci: np.ndarray, sun_cmd: np.ndarray) -> float:
@@ -148,6 +151,8 @@ def make_frame(
         mtq_am2=np.zeros(3).tolist() if mtq_am2 is None else np.asarray(mtq_am2, dtype=float).reshape(3).tolist(),
         tau_mtq=np.zeros(3).tolist() if tau_mtq is None else np.asarray(tau_mtq, dtype=float).reshape(3).tolist(),
         mtq_dumping=bool(mtq_dumping),
+        sun_eci=normalize(np.asarray(sun_eci, dtype=float).reshape(3)).tolist(),
+        eclipse=eclipse_fraction(r_eci, sun_eci),
     )
 
 

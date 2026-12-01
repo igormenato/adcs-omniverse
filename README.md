@@ -11,7 +11,7 @@ Cena 3D no **NVIDIA Isaac Sim 4.5** (viewport RTX). Sem GPU, o mesmo controlador
 | Item | Escolha |
 |---|---|
 | Órbita | Circular LEO 500 km, *i* = 51,6° |
-| Atuadores | 3 RWs + **MTQ dump** (`m = k h×B / \|B\|²`, τ = m×B). Coils/callouts no HUD. Sol/bloom: outro PR |
+| Atuadores | 3 RWs + **MTQ dump** (`m = k h×B / \|B\|²`, τ = m×B). Coils/callouts no HUD. Sol visível (disco + bloom + sombra) |
 | Sensores | Gyro/IMU, magnetômetro, CSS 6 faces, GPS |
 | FSW | **Basilisk** `sunSafePoint` + `mrpFeedback` + `rwMotorTorque` (`bsk==2.12.2` via `uv sync`, ou pip no Python do Isaac) |
 | Fallback FSW | PD in-repo (~80 linhas) se o `bsk` brigar com o numpy/protobuf do Isaac |
@@ -97,12 +97,13 @@ Vetores na cena: **RGB = eixos do corpo**, amarelo = Sol (CSS), magenta = **B**,
 ## O que falar em aula (2–3 min)
 
 1. “CubeSat 2U em LEO a 500 km; a Terra está no fundo com tamanho angular realista — o satélite está no tamanho verdadeiro, a câmera é de chase.”
-2. “ADCS só com três rodas de reação. Começamos em tumble: o modo detumble amortece ω.”
-3. “Aos 30 s mudamos para apontamento solar: o +Z (face dourada / células) vai para o Sol.”
-4. **Highlight:** “Agora eu aplico um torque com a tecla 2 — seta laranja e barras das rodas. Se saturar, os magnetorquers descarregam momento no campo B; as coils acendem no HUD.”
-5. “Modos extras sem drama acadêmico: hold solar (`H`), hold de taxa (`R` — eu congelo este tumble), nadir lite (`N`, −Z para a Terra).”
-6. “Sensores típicos de 2U: gyro, magnetômetro, CSS, GPS. `I` liga/desliga o ruído. FSW: módulos Basilisk (`sunSafePoint`, `mrpFeedback`, `rwMotorTorque`) **sem** a dinâmica do Basilisk — quem integra é o nosso 6DOF / Isaac.”
-7. “Distúrbios ambientais: gradiente de gravidade + dipolo residual. Dump: MTQ no B. Sem star tracker, sem HIL. `Esc` reseta a aula.”
+2. “O Sol é um disco visível (bloom + flare). A Terra tem terminador; o CubeSat projeta sombra. Em eclipse a luz cai — o ADCS não muda.”
+3. “ADCS com três rodas de reação e dump de momento nos MTQ. Começamos em tumble: o modo detumble amortece ω.”
+4. “Aos 30 s mudamos para apontamento solar: o +Z (face dourada / células) vai para o Sol, e a câmera enquadra o disco.”
+5. **Highlight:** “Agora eu aplico um torque com a tecla 2 — seta laranja e barras das rodas. Se saturar, os magnetorquers descarregam momento no campo B; as coils acendem no HUD.”
+6. “Modos extras sem drama acadêmico: hold solar (`H`), hold de taxa (`R` — eu congelo este tumble), nadir lite (`N`, −Z para a Terra).”
+7. “Sensores típicos de 2U: gyro, magnetômetro, CSS, GPS. `I` liga/desliga o ruído. FSW: módulos Basilisk (`sunSafePoint`, `mrpFeedback`, `rwMotorTorque`) **sem** a dinâmica do Basilisk — quem integra é o nosso 6DOF / Isaac.”
+8. “Distúrbios ambientais: gradiente de gravidade + dipolo residual. Dump: MTQ no B. Sem star tracker, sem HIL. `Esc` reseta a aula.”
 
 ## Arquitetura (para a pergunta “por que não o 42 / Orekit?”)
 
@@ -206,4 +207,6 @@ uv run python tests/test_controller.py
 uv run python tests/test_modes.py
 uv run python tests/test_dynamics.py
 uv run python tests/test_mesh.py
+uv run python tests/test_mtq.py
+uv run python tests/test_scene_vis.py
 ```

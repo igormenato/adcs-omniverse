@@ -32,15 +32,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
-def _apply_camera(stage, preset_id: str) -> None:
+def _apply_camera(stage, preset_id: str, sun_eci=None) -> None:
     # Kit viewport APIs exist only after SimulationApp; keep this helper lazy.
     from pxr import Gf, UsdGeom
 
-    from adcs_sim.camera import preset_by_id
+    from adcs_sim.camera import frame_for_preset
 
-    preset = preset_by_id(preset_id)
-    eye = list(preset.eye)
-    target = list(preset.target)
+    eye, target = frame_for_preset(preset_id, sun_eci)
+    eye = list(eye)
+    target = list(target)
     try:
         from isaacsim.core.utils.viewports import set_camera_view
 
@@ -53,6 +53,29 @@ def _apply_camera(stage, preset_id: str) -> None:
         cam.AddTranslateOp().Set(Gf.Vec3d(*eye))
     except Exception:
         pass
+
+
+def _enable_rtx_sun_look() -> None:
+    try:
+        import carb.settings
+
+        s = carb.settings.get_settings()
+    except Exception:
+        return
+    for key, value in (
+        ("/rtx/background/color", [0.0, 0.0, 0.015]),
+        ("/rtx/shadows/enabled", True),
+        ("/rtx/post/bloom/enabled", True),
+        ("/rtx/post/bloom/intensity", 0.45),
+        ("/rtx/post/bloom/cutoff", 0.8),
+        ("/rtx/post/lensFlare/enabled", True),
+        ("/rtx/post/lensFlares/enabled", True),
+        ("/rtx/directLighting/sampledLighting/enabled", True),
+    ):
+        try:
+            s.set(key, value)
+        except Exception:
+            pass
 
 
 def main() -> int:
@@ -127,16 +150,14 @@ def main() -> int:
     stage = ctx.get_stage()
     handles = build_world(stage)
 
-    try:
-        import carb.settings
+    _enable_rtx_sun_look()
 
-        carb.settings.get_settings().set("/rtx/background/color", [0.0, 0.0, 0.02])
-    except Exception:
-        pass
+    last_cam = {"id": DEFAULT_PRESET, "auto_sun": False}
 
-    def apply_cam(preset_id: str) -> None:
+    def apply_cam(preset_id: str, sun_eci=None) -> None:
         sim.set_camera_preset(preset_id)
-        _apply_camera(stage, preset_id)
+        last_cam["id"] = preset_id
+        _apply_camera(stage, preset_id, sun_eci)
 
     apply_cam(DEFAULT_PRESET)
 
@@ -159,7 +180,28 @@ def main() -> int:
         sim.step()
         if step % render_every == 0:
             fr = sim.snapshot()
-            update_scene(handles, sim.q, fr.r_eci_km, fr.sun_b, fr.b_b, sim.omega, sim.user.last_tau)
+            sun_eci = fr.sun_eci if fr.sun_eci is not None else fr.sun_b
+            update_scene(
+                handles,
+                sim.q,
+                fr.r_eci_km,
+                sun_eci,
+                fr.sun_b,
+                fr.b_b,
+                sim.omega,
+                sim.user.last_tau,
+                eclipse=fr.eclipse,
+            )
+            # Sun-point / sun-hold: frame the visible disk unless the operator
+            # already picked another camera. Chase is the auto-sequence default.
+            if fr.mode in ("SUN_POINT", "SUN_HOLD"):
+                if not last_cam["auto_sun"] and last_cam["id"] == "chase":
+                    apply_cam("sun", sun_eci)
+                    last_cam["auto_sun"] = True
+            else:
+                last_cam["auto_sun"] = False
+            if last_cam["id"] == "sun":
+                _apply_camera(stage, "sun", sun_eci)
             hud.update(fr, sim.engine_label)
             simulation_app.update()
         step += 1

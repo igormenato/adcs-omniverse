@@ -9,15 +9,19 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdShade
 
 from adcs_sim.math_so3 import look_rotation, normalize
 from adcs_sim.mesh import find_cubesat_mesh, scale_to_2u, center_offset
+from adcs_sim.scene_vis import (
+    EARTH_DISTANCE_VIS,
+    EARTH_RADIUS_VIS,
+    SUN_RADIUS_VIS,
+    sun_visual_pos,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EARTH_TEX = REPO_ROOT / "assets" / "textures" / "earth_atmos_2048.jpg"
 
-# CubeSat is true 2U at the origin; Earth is a backdrop with angular size
-# close to a 500 km LEO view (R_earth / r_orbit ≈ 0.93).
-EARTH_RADIUS_VIS = 16.0
-EARTH_DISTANCE_VIS = 20.5
 ARROW_LEN = {"body": 0.42, "sun": 0.55, "b": 0.50, "omega": 0.48, "user": 0.62}
+SUN_LIGHT_INTENSITY = 4200.0
+DOME_STARLIGHT = 28.0
 
 
 def _preview_surface(stage, path: str, color, roughness=0.4, metallic=0.1, emissive=None):
@@ -200,6 +204,97 @@ def _attach_flight_mesh(stage, prim_path: str) -> bool:
     return True
 
 
+def _enable_shadows(light) -> None:
+    prim = light.GetPrim()
+    try:
+        UsdLux.ShadowAPI.Apply(prim)
+        UsdLux.ShadowAPI(prim).CreateEnableAttr(True)
+    except Exception:
+        pass
+    for name in ("createCastShadowsAttr", "CreateCastShadowsAttr"):
+        fn = getattr(light, name, None) or getattr(prim, name, None)
+        if callable(fn):
+            try:
+                fn(True)
+            except Exception:
+                pass
+
+
+def _build_stars(stage, path: str = "/World/Stars", n: int = 2400) -> None:
+    rng = np.random.default_rng(11)
+    pts = []
+    widths = []
+    colors = []
+    for _ in range(n):
+        u, v = float(rng.random()), float(rng.random())
+        radius = 55.0 + 75.0 * float(rng.random())
+        th = 2.0 * np.pi * u
+        ph = float(np.arccos(2.0 * v - 1.0))
+        pts.append(
+            Gf.Vec3f(
+                radius * np.sin(ph) * np.cos(th),
+                radius * np.sin(ph) * np.sin(th),
+                radius * np.cos(ph),
+            )
+        )
+        widths.append(0.07 + 0.20 * float(rng.random()))
+        tint = float(rng.random())
+        colors.append(Gf.Vec3f(0.72 + 0.28 * tint, 0.80 + 0.18 * tint, 1.0))
+    stars = UsdGeom.Points.Define(stage, path)
+    stars.CreatePointsAttr(pts)
+    stars.CreateWidthsAttr(widths)
+    stars.CreateDisplayColorAttr(colors)
+
+
+def _build_sun_disk(stage, path: str = "/World/SunBody") -> UsdGeom.Xform:
+    xf = UsdGeom.Xform.Define(stage, path)
+    core = UsdGeom.Sphere.Define(stage, path + "/Disk")
+    core.CreateRadiusAttr(SUN_RADIUS_VIS)
+    core_mat = _preview_surface(
+        stage,
+        path + "/Disk/Mat",
+        (1.0, 0.93, 0.62),
+        1.0,
+        0.0,
+        emissive=(1.0, 0.94, 0.70),
+    )
+    _bind(core.GetPrim(), core_mat)
+
+    corona = UsdGeom.Sphere.Define(stage, path + "/Corona")
+    corona.CreateRadiusAttr(SUN_RADIUS_VIS * 2.55)
+    corona_mat = _preview_surface(
+        stage,
+        path + "/Corona/Mat",
+        (1.0, 0.55, 0.12),
+        1.0,
+        0.0,
+        emissive=(0.55, 0.22, 0.04),
+    )
+    _bind(corona.GetPrim(), corona_mat)
+
+    halo = UsdGeom.Sphere.Define(stage, path + "/Halo")
+    halo.CreateRadiusAttr(SUN_RADIUS_VIS * 4.8)
+    halo_mat = _preview_surface(
+        stage,
+        path + "/Halo/Mat",
+        (1.0, 0.45, 0.08),
+        1.0,
+        0.0,
+        emissive=(0.18, 0.07, 0.01),
+    )
+    _bind(halo.GetPrim(), halo_mat)
+
+    glow = UsdLux.SphereLight.Define(stage, path + "/Glow")
+    glow.CreateRadiusAttr(SUN_RADIUS_VIS * 1.05)
+    glow.CreateIntensityAttr(22000.0)
+    glow.CreateColorAttr(Gf.Vec3f(1.0, 0.93, 0.72))
+    try:
+        glow.CreateSpecularAttr(1.0)
+    except Exception:
+        pass
+    return xf
+
+
 def _orient_arrow(xf: UsdGeom.Xform, vec_b: np.ndarray) -> None:
     mag = float(np.linalg.norm(vec_b))
     prim = xf.GetPrim()
@@ -217,13 +312,17 @@ def build_world(stage) -> dict:
     UsdGeom.SetStageMetersPerUnit(stage, 1.0)
     UsdGeom.Xform.Define(stage, "/World")
 
+    _build_stars(stage)
+    sun_disk = _build_sun_disk(stage)
+
     dome = UsdLux.DomeLight.Define(stage, "/World/Sky")
-    dome.CreateIntensityAttr(180.0)
-    dome.CreateColorAttr(Gf.Vec3f(0.45, 0.52, 0.75))
+    dome.CreateIntensityAttr(DOME_STARLIGHT)
+    dome.CreateColorAttr(Gf.Vec3f(0.18, 0.22, 0.38))
     sun = UsdLux.DistantLight.Define(stage, "/World/Sun")
-    sun.CreateIntensityAttr(3200.0)
+    sun.CreateIntensityAttr(SUN_LIGHT_INTENSITY)
     sun.CreateAngleAttr(0.53)
     sun.CreateColorAttr(Gf.Vec3f(1.0, 0.96, 0.88))
+    _enable_shadows(sun)
 
     earth_xf = UsdGeom.Xform.Define(stage, "/World/Earth")
     earth = UsdGeom.Sphere.Define(stage, "/World/Earth/Body")
@@ -231,8 +330,9 @@ def build_world(stage) -> dict:
     mat = UsdShade.Material.Define(stage, "/World/Earth/Mat")
     shader = UsdShade.Shader.Define(stage, "/World/Earth/Mat/Shader")
     shader.CreateIdAttr("UsdPreviewSurface")
-    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.55)
+    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.48)
     shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+    shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set((0.01, 0.02, 0.04))
     if EARTH_TEX.is_file():
         tex = UsdShade.Shader.Define(stage, "/World/Earth/Mat/Tex")
         tex.CreateIdAttr("UsdUVTexture")
@@ -254,7 +354,7 @@ def build_world(stage) -> dict:
         (0.35, 0.55, 0.95),
         0.2,
         0.0,
-        emissive=(0.02, 0.05, 0.12),
+        emissive=(0.03, 0.08, 0.18),
     )
     _bind(atmo.GetPrim(), atmo_mat)
 
@@ -272,20 +372,40 @@ def build_world(stage) -> dict:
         "omega": _make_arrow(stage, "/World/CubeSat/OmegaVec", (0.2, 0.95, 0.95), ARROW_LEN["omega"], 0.013),
         "user": _make_arrow(stage, "/World/CubeSat/UserTau", (1.0, 0.45, 0.08), ARROW_LEN["user"], 0.016),
     }
-    return {"sat": sat, "earth": earth_xf, "sun_light": sun, "arrows": arrows}
+    return {
+        "sat": sat,
+        "earth": earth_xf,
+        "sun_light": sun,
+        "sun_disk": sun_disk,
+        "arrows": arrows,
+    }
 
 
-def update_scene(handles: dict, q, r_eci, sun_b, b_b, omega_b, tau_user) -> None:
+def update_scene(handles: dict, q, r_eci, sun_eci, sun_b, b_b, omega_b, tau_user, eclipse: float = 0.0) -> None:
     w, x, y, z = [float(v) for v in q]
     sat = UsdGeom.Xformable(handles["sat"].GetPrim())
     sat.ClearXformOpOrder()
     sat.AddOrientOp().Set(Gf.Quatd(w, x, y, z))
 
-    rhat = normalize(np.asarray(r_eci, dtype=float))
+    r_eci = np.asarray(r_eci, dtype=float).reshape(3)
+    rhat = normalize(r_eci)
     earth_pos = -rhat * EARTH_DISTANCE_VIS
     earth = UsdGeom.Xformable(handles["earth"].GetPrim())
     earth.ClearXformOpOrder()
     earth.AddTranslateOp().Set(Gf.Vec3d(float(earth_pos[0]), float(earth_pos[1]), float(earth_pos[2])))
+
+    s_hat = normalize(np.asarray(sun_eci, dtype=float).reshape(3))
+    sun_pos = sun_visual_pos(s_hat)
+    disk = UsdGeom.Xformable(handles["sun_disk"].GetPrim())
+    disk.ClearXformOpOrder()
+    disk.AddTranslateOp().Set(Gf.Vec3d(float(sun_pos[0]), float(sun_pos[1]), float(sun_pos[2])))
+
+    # DistantLight emits along local −Z; +Z of the prim = sun_hat so rays hit the origin.
+    light = UsdGeom.Xformable(handles["sun_light"].GetPrim())
+    light.ClearXformOpOrder()
+    light.AddTransformOp().Set(_mat4_from_rot(look_rotation(s_hat)))
+    ecl = float(np.clip(eclipse, 0.0, 1.0))
+    handles["sun_light"].CreateIntensityAttr(SUN_LIGHT_INTENSITY * (1.0 - 0.92 * ecl))
 
     arrows = handles["arrows"]
     _orient_arrow(arrows["x"], np.array([1.0, 0.0, 0.0]))
