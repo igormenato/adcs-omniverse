@@ -112,6 +112,9 @@ class AdcsSimulation:
         self.q, self.omega = _initial_tumble(self.rng)
         self.reset_wheels()
         self.mtq.reset()
+        reset_fsw = getattr(self.controller, "reset", None)
+        if callable(reset_fsw):
+            reset_fsw()
         self.tau_mtq[:] = 0.0
         self.user.held[:] = 0.0
         self.user.drag[:] = 0.0
@@ -261,12 +264,16 @@ class AdcsSimulation:
             self.last_sensors = sample
             ref = ControlRef(omega_cmd=self.omega_hold)
             self.u_cmd = self.controller.compute(self.mode, sample, self.wheels.omega, ref)
-            self.mtq.update_dump(self.wheels.momentum(), self.wheels.frac())
-            self.mtq.dipole_cmd(self.wheels.momentum(), b_b, self.omega)
+            if getattr(self.controller, "owns_mtq", False):
+                self.mtq.dumping = bool(self.controller.dumping)
+                self.mtq.m[:] = np.asarray(self.controller.mtq_dipole, dtype=float).reshape(3)
+            else:
+                self.mtq.update_dump(self.wheels.momentum(), self.wheels.frac())
+                self.mtq.dipole_cmd(self.wheels.momentum(), b_b, self.omega)
 
         self.tau_mtq = self.mtq.torque(b_b)
         u_apply = np.asarray(self.u_cmd, dtype=float).reshape(3).copy()
-        if self.mtq.dumping:
+        if self.mtq.dumping and not getattr(self.controller, "owns_mtq", False):
             frac = self.wheels.frac()
             off = self.vehicle.mtq_dump_off
             for i in range(3):

@@ -13,7 +13,7 @@ Cena 3D no **NVIDIA Isaac Sim 4.5** (viewport RTX). Sem GPU, o mesmo controlador
 | Órbita | Circular LEO 500 km, *i* = 51,6° |
 | Atuadores | 3 RWs + **MTQ dump** (`m = k h×B / \|B\|²`, τ = m×B). Coils/callouts no HUD. Sol visível (disco + bloom + sombra) |
 | Sensores | Gyro/IMU, magnetômetro, CSS 6 faces, GPS |
-| FSW | **Basilisk** `sunSafePoint` + `mrpFeedback` + `rwMotorTorque` (`bsk==2.12.2` via `uv sync`, ou pip no Python do Isaac) |
+| FSW | **Basilisk** `cssWlsEst` + `sunSafePoint` (MRP, eclipse) + `mrpFeedback` + `rwMotorTorque` + dump MTQ em B (`mtbMomentumManagementSimple` → `torque2Dipole` → `dipoleMapping` → `mtbFeedforward`). `bsk==2.12.2` via `uv sync` |
 | Fallback FSW | PD in-repo (~80 linhas) se o `bsk` brigar com o numpy/protobuf do Isaac |
 | Dinâmica | 6DOF rígido + Kepler; **não** usa dinâmica de spacecraft do Basilisk |
 
@@ -110,17 +110,18 @@ O cartão no viewport é o roteiro. Em voz:
 4. “Apontamento solar: o +Z (face dourada / células) vai para o Sol, e a câmera enquadra o disco.”
 5. **Highlight:** “Aperto a tecla 2 — seta laranja. Solto: o ADCS rejeita o torque. Shift-arraste também. Se saturar, os magnetorquers descarregam momento no campo B.”
 6. “`E`: a Terra tapa o Sol. CSS apagam; sem Sol o FSW segura a taxa, não inventa um vetor.”
-7. “Modos extras: hold solar (`H`), hold de taxa (`R`), nadir lite (`N`). Sensores 2U: gyro, mag, CSS, GPS. FSW Basilisk (`sunSafePoint`, `mrpFeedback`, `rwMotorTorque`) **sem** a dinâmica do Basilisk.”
+7. “Modos extras: hold solar (`H`), hold de taxa (`R`), nadir lite (`N`). Sensores 2U: gyro, mag, CSS, GPS. FSW Basilisk (`cssWlsEst`, `sunSafePoint` MRP, dump MTQ no B) **sem** a dinâmica do Basilisk.”
 8. “Dump: MTQ no B. Sem star tracker, sem HIL. `Esc` reseta a aula.”
 
 ## Arquitetura (para a pergunta “por que não o 42 / Orekit?”)
 
 ```
-sensores ruidosos  →  FSW (Basilisk ou PD)  →  u das 3 RWs
-       ↑                                         ↓
-  6DOF + Kepler + GG + dipolo  ←  τ_rw + τ_usuário
+IMU/CSS ruidosos → cssWlsEst + sunSafePoint (σ_BR) + mrpFeedback
+RW h, B          → MTQ dump (τ = m×B) + mtbFeedforward → rwMotorTorque
+       ↑                                                      ↓
+  6DOF + Kepler + GG + dipolo  ←  τ_rw + τ_mtq + τ_usuário
                 ↓
-     Isaac USD  /  WebGL  (só visualização + teclado)
+     Isaac USD  /  WebGL  (dinâmica + viz; sem spacecraft Basilisk)
 ```
 
 Basilisk **não** roda `spacecraft` / MuJoCo ao lado do Isaac. Se `bsk` quebrar o Python do Isaac:
@@ -219,4 +220,5 @@ uv run python tests/test_dynamics.py
 uv run python tests/test_mesh.py
 uv run python tests/test_mtq.py
 uv run python tests/test_scene_vis.py
+uv run python tests/test_bsk_fsw.py
 ```
