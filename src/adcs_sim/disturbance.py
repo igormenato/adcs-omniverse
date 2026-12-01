@@ -1,4 +1,4 @@
-"""Interactive user torque: keys 1/2/3 (and 4/5/6) plus random tumble impulse."""
+"""Interactive user torque: keys 1–6 / T, optional Shift-drag, plus tumble impulse."""
 
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ class UserDisturbance:
             if tag not in names:
                 names.append(tag)
         if float(np.linalg.norm(self.drag)) > 0.12:
-            names.append("drag")
+            names.append("shift-drag")
         return names
 
 

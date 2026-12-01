@@ -97,8 +97,31 @@ def bind_carb_keyboard(on_key: Callable[[str, bool], None]) -> object | None:
     return input_iface.subscribe_to_keyboard_events(keyboard, handler)
 
 
+def _shift_held(carb_input, input_iface, keyboard, event) -> bool:
+    """True when Shift is down. Bare left-drag must stay camera orbit."""
+    mods = int(getattr(event, "modifiers", 0) or 0)
+    flag = getattr(carb_input, "KEYBOARD_MODIFIER_FLAG_SHIFT", 0)
+    if flag and (mods & flag):
+        return True
+    ki = carb_input.KeyboardInput
+    for attr in ("LEFT_SHIFT", "RIGHT_SHIFT"):
+        key = getattr(ki, attr, None)
+        if key is None:
+            continue
+        for method_name in ("get_keyboard_value", "is_key_down"):
+            method = getattr(input_iface, method_name, None)
+            if method is None:
+                continue
+            try:
+                if method(keyboard, key):
+                    return True
+            except Exception:
+                continue
+    return False
+
+
 def bind_carb_mouse(on_drag) -> object | None:
-    """Left-drag near the CubeSat (screen center) applies body torque."""
+    """Shift+left-drag near the CubeSat applies body torque; bare left-drag orbits."""
     try:
         import carb.input
         import omni.appwindow
@@ -108,6 +131,7 @@ def bind_carb_mouse(on_drag) -> object | None:
 
     app_window = omni.appwindow.get_default_app_window()
     mouse = app_window.get_mouse()
+    keyboard = app_window.get_keyboard()
     input_iface = carb.input.acquire_input_interface()
     dragging = {"on": False, "x0": 0.0, "y0": 0.0}
 
@@ -130,7 +154,10 @@ def bind_carb_mouse(on_drag) -> object | None:
         if not (down or up or move):
             return True
         x, y = _coords(event)
+        shift = _shift_held(carb.input, input_iface, keyboard, event)
         if down:
+            if not shift:
+                return True
             try:
                 w = float(app_window.get_width())
                 h = float(app_window.get_height())
@@ -144,7 +171,7 @@ def bind_carb_mouse(on_drag) -> object | None:
                 dragging["y0"] = y
                 on_drag(0.0, 0.08, True)
             return True
-        if up and dragging["on"]:
+        if dragging["on"] and (up or not shift):
             dragging["on"] = False
             on_drag(0.0, 0.0, False)
             return True

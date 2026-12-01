@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.commands import apply_input, handle_key
 from adcs_sim.constants import DemoConfig, Mode
+from adcs_sim.hud_copy import keys_help_line
 from adcs_sim.lesson import BEATS, LESSON_S, beat_at
 from adcs_sim.simulation import AdcsSimulation
 
@@ -95,6 +96,13 @@ def test_drag_torque_then_adcs_recovers():
     assert w_end < np.deg2rad(8.0)
 
 
+def test_keys_help_orbit_vs_torque():
+    line = keys_help_line()
+    assert "1–6" in line
+    assert "Shift-arraste" in line
+    assert "arraste" in line
+
+
 def test_lesson_beats_cover_two_minutes():
     assert abs(BEATS[-1].t1 - LESSON_S) < 1e-9
     assert len(BEATS) == 6
@@ -103,6 +111,7 @@ def test_lesson_beats_cover_two_minutes():
     assert "500 km" in beat.pt
     j, drag = beat_at(60.0)
     assert j == 3
+    assert "1–6" in drag.pt
     assert "arraste" in drag.pt
     k, ecl = beat_at(90.0)
     assert k == 4
@@ -149,6 +158,8 @@ if __name__ == "__main__":
     print("ok umbra hold")
     test_drag_torque_then_adcs_recovers()
     print("ok drag recover")
+    test_keys_help_orbit_vs_torque()
+    print("ok keys help")
     test_lesson_beats_cover_two_minutes()
     print("ok lesson copy")
     test_lesson_auto_jumps_eclipse()

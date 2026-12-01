@@ -67,7 +67,11 @@ controls.target.set(0, 0, 0);
 controls.minDistance = 0.45;
 controls.maxDistance = 18;
 let orbiting = false;
-controls.addEventListener("start", () => { orbiting = true; });
+let userOrbited = false;
+controls.addEventListener("start", () => {
+  orbiting = true;
+  userOrbited = true;
+});
 controls.addEventListener("end", () => { orbiting = false; });
 
 function sunDiskFrame(sunHat) {
@@ -98,6 +102,7 @@ function applyPreset(id, announce = true) {
   }
   camera.position.set(...eye);
   controls.target.set(...target);
+  userOrbited = false;
   controls.update();
   document.querySelectorAll("button[data-cam]").forEach((b) => {
     b.classList.toggle("on", b.dataset.cam === id);
@@ -743,29 +748,48 @@ function bodyTorqueFromDrag(dxPx, dyPx) {
   return [tw.x, tw.y, tw.z];
 }
 
+function updateSatCursor(e) {
+  const hit = hitSat(e);
+  const torqueHover = hit && e.shiftKey && !draggingSat;
+  document.body.classList.toggle("is-grab", hit && !draggingSat && !e.shiftKey);
+  document.body.classList.toggle("is-torque", torqueHover);
+}
+
 function endSatDrag() {
   if (!draggingSat) return;
   draggingSat = false;
   dragOrigin = null;
   controls.enabled = true;
   document.body.classList.remove("is-drag");
+  document.body.classList.remove("is-torque");
   postInput({ type: "drag", pressed: false });
 }
 
+// Bare left-drag orbits (OrbitControls). Shift+left-drag on the bus applies τ.
 renderer.domElement.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
+  if (!e.shiftKey) {
+    if (hitSat(e)) controls.target.set(0, 0, 0);
+    return;
+  }
   if (!hitSat(e)) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   draggingSat = true;
   dragOrigin = { x: e.clientX, y: e.clientY };
   controls.enabled = false;
+  document.body.classList.remove("is-grab");
   document.body.classList.add("is-drag");
   renderer.domElement.setPointerCapture(e.pointerId);
   postInput({ type: "drag", body: bodyTorqueFromDrag(0, 12), pressed: true });
 }, true);
 
 renderer.domElement.addEventListener("pointermove", (e) => {
+  if (draggingSat && !e.shiftKey) {
+    endSatDrag();
+    updateSatCursor(e);
+    return;
+  }
   if (draggingSat && dragOrigin) {
     const now = performance.now();
     if (now - lastDragPost < 40) return;
@@ -777,12 +801,15 @@ renderer.domElement.addEventListener("pointermove", (e) => {
     });
     return;
   }
-  document.body.classList.toggle("is-grab", !draggingSat && hitSat(e));
+  updateSatCursor(e);
 });
 
 renderer.domElement.addEventListener("pointerup", endSatDrag);
 renderer.domElement.addEventListener("pointercancel", endSatDrag);
 window.addEventListener("blur", endSatDrag);
+window.addEventListener("keyup", (e) => {
+  if (e.key === "Shift") endSatDrag();
+});
 
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.38, 0.93);
 const composer = new EffectComposer(renderer);
@@ -829,7 +856,7 @@ let prevT = performance.now();
   const dt = Math.min(0.05, (t - prevT) / 1000);
   prevT = t;
   visualFx.update(last, dt);
-  if (cameraPreset === "sun" && lastSunHat && !orbiting) {
+  if (cameraPreset === "sun" && lastSunHat && !orbiting && !userOrbited) {
     const f = sunDiskFrame(lastSunHat);
     camera.position.lerp(f.eye, 0.08);
     controls.target.lerp(f.target, 0.08);

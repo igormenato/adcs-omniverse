@@ -118,7 +118,7 @@ class TelemetryHud:
                     ui.Button("N Nadir", clicked_fn=lambda: self._cmd({"type": "mode", "mode": "NADIR"}))
                     ui.Button("A Auto", clicked_fn=lambda: self._cmd({"type": "auto"}))
                 ui.Spacer(height=8)
-                ui.Label("Distúrbio — arraste o CubeSat ou segure o eixo", style={"font_size": 14, "color": WARN})
+                ui.Label("Distúrbio — 1–6 / T, ou Shift-arraste", style={"font_size": 14, "color": WARN})
                 with ui.HStack(height=32):
                     ui.Button("+X (1)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 0, "sign": 1}))
                     ui.Button("+Y (2)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 1, "sign": 1}))
