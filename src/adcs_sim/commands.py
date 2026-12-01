@@ -135,6 +135,9 @@ def apply_input(sim: Any, data: dict) -> CommandResult:
             sim.toggle_lesson()
         out.note = f"lesson:{int(sim.lesson_on)}"
         return out
+    if kind == "mais":
+        out.note = "mais"
+        return out
     return out
 
 
@@ -201,5 +204,8 @@ def handle_key(sim: Any, key: str, pressed: bool) -> CommandResult:
     if k == "l":
         sim.toggle_lesson()
         out.note = f"lesson:{int(sim.lesson_on)}"
+        return out
+    if k == "m":
+        out.note = "mais"
         return out
     return out

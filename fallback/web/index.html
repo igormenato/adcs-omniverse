@@ -56,8 +56,8 @@
       <div><dt>t</dt><dd id="t">0.0 s</dd></div>
       <div><dt>FSW</dt><dd id="engine">—</dd></div>
       <div><dt>ω</dt><dd id="omega">[+0.0 +0.0 +0.0] °/s</dd></div>
-      <div><dt>ω cmd</dt><dd id="wcmd">[+0.0 +0.0 +0.0] °/s</dd></div>
-      <div><dt>Nadir</dt><dd id="nadir">—</dd></div>
+      <div class="more"><dt>ω cmd</dt><dd id="wcmd">[+0.0 +0.0 +0.0] °/s</dd></div>
+      <div class="more"><dt>Nadir</dt><dd id="nadir">—</dd></div>
       <div><dt>CSS</dt><dd id="css">OK</dd></div>
     </dl>
 
@@ -73,10 +73,10 @@
     <dl class="session">
       <div><dt>τ</dt><dd id="tau">[+0.0 +0.0 +0.0] mN·m</dd></div>
       <div><dt>Eixos</dt><dd id="held">—</dd></div>
-      <div><dt>Nível</dt><dd id="level">Médio · Medium</dd></div>
-      <div><dt>Ruído</dt><dd id="noise">ON</dd></div>
+      <div class="more"><dt>Nível</dt><dd id="level">Médio · Medium</dd></div>
+      <div class="more"><dt>Ruído</dt><dd id="noise">ON</dd></div>
       <div><dt>Câm</dt><dd id="cam">Perseguição · Chase</dd></div>
-      <div><dt>MTQ</dt><dd id="mtq">[+0.0 +0.0 +0.0] A·m²</dd></div>
+      <div class="more"><dt>MTQ</dt><dd id="mtq">[+0.0 +0.0 +0.0] A·m²</dd></div>
     </dl>
 
     <p class="legend">
@@ -96,32 +96,36 @@
       <div class="row modes">
         <button data-mode="DETUMBLE" title="D"><kbd>D</kbd> Detumble</button>
         <button data-mode="SUN_POINT" title="S"><kbd>S</kbd> Sun-point</button>
+        <button data-auto title="A"><kbd>A</kbd> Auto</button>
+      </div>
+      <div class="row modes more">
         <button data-mode="SUN_HOLD" title="H"><kbd>H</kbd> Hold</button>
         <button data-mode="RATE_HOLD" title="R"><kbd>R</kbd> Rate</button>
         <button data-mode="NADIR" title="N"><kbd>N</kbd> Nadir</button>
-        <button data-auto title="A"><kbd>A</kbd> Auto</button>
       </div>
     </div>
 
     <div class="group highlight">
       <h2>Distúrbio</h2>
-      <p class="hint">Arraste para orbitar. 1–6 / T (ou Shift-arraste) aplicam torque. O ADCS rejeita.</p>
+      <p class="hint">Arraste para orbitar. 1–3 / T aplicam torque. O ADCS rejeita.</p>
       <div class="row">
         <button data-axis="0" data-sign="1"><kbd>1</kbd> +X</button>
         <button data-axis="1" data-sign="1"><kbd>2</kbd> +Y</button>
         <button data-axis="2" data-sign="1"><kbd>3</kbd> +Z</button>
       </div>
-      <div class="row">
-        <button data-axis="0" data-sign="-1"><kbd>4</kbd> −X</button>
-        <button data-axis="1" data-sign="-1"><kbd>5</kbd> −Y</button>
-        <button data-axis="2" data-sign="-1"><kbd>6</kbd> −Z</button>
-      </div>
       <button id="tumble" class="tumble"><kbd>T</kbd> Tumble</button>
-      <button id="pulse">Pulso +Y</button>
-      <div class="row levels">
-        <button data-level="light">Leve</button>
-        <button data-level="med" class="on">Médio</button>
-        <button data-level="hard">Forte</button>
+      <div class="more">
+        <div class="row">
+          <button data-axis="0" data-sign="-1"><kbd>4</kbd> −X</button>
+          <button data-axis="1" data-sign="-1"><kbd>5</kbd> −Y</button>
+          <button data-axis="2" data-sign="-1"><kbd>6</kbd> −Z</button>
+        </div>
+        <button id="pulse">Pulso +Y</button>
+        <div class="row levels">
+          <button data-level="light">Leve</button>
+          <button data-level="med" class="on">Médio</button>
+          <button data-level="hard">Forte</button>
+        </div>
       </div>
     </div>
 
@@ -136,15 +140,16 @@
       </div>
     </div>
 
-    <div class="row toggles">
+    <div class="row toggles more">
       <button id="noiseBtn"><kbd>I</kbd> Ruído</button>
       <button id="pauseBtn"><kbd>P</kbd> Pausa</button>
       <button id="rwBtn"><kbd>W</kbd> RW</button>
     </div>
-    <div class="row toggles">
+    <div class="row toggles more">
       <button id="eclBtn"><kbd>E</kbd> Eclipse</button>
       <button id="lessonBtn"><kbd>L</kbd> Aula</button>
     </div>
+    <button id="maisBtn" type="button" aria-pressed="false" title="M"><kbd>M</kbd> Mais</button>
     <button id="resetBtn"><kbd>Esc</kbd> Reset</button>
   </section>
 
@@ -159,7 +164,7 @@
       <span id="bannerPt">LEO ~500 km · 3 RW · MTQ dump no campo B</span>
       <span class="en" id="bannerEn">LEO ~500 km · 3 RW · MTQ momentum dump into B</span>
     </div>
-    <p id="keys">D S H R N A modo · arraste órbita · Shift-arraste torque · 1–6 T distúrbio · E eclipse · L aula · [ ] nível · I ruído · C 7–0 câmera · P pausa · W RW · Esc reset</p>
+    <p id="keys">D S A modo · 1–3 T distúrbio · C 7–0 câmera · Esc reset · M mais</p>
   </footer>
   <script type="module" src="./app.js"></script>
 </body>

@@ -137,6 +137,7 @@ fi
 
 log "pronto. Próximo passo:"
 log "  ./run_demo.sh"
-log "sem DISPLAY (nuvem):  ./run_demo.sh --livestream"
-log "sem GPU:              ./run_fallback.sh"
-log "testes (uv):          uv run python tests/test_controller.py"
+log "professor (sem DISPLAY): ./run_demo.sh --livestream"
+log "vídeo de aula (90 s):    ./run_demo.sh --record"
+log "sem GPU:                 ./run_fallback.sh"
+log "testes (uv):             uv run python tests/test_controller.py"

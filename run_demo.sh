@@ -18,9 +18,11 @@ if command -v nvidia-smi >/dev/null 2>&1; then
   nvidia-smi -L || true
 fi
 
-if [[ -z "${DISPLAY:-}" && "$*" != *"--livestream"* && "$*" != *"--headless"* ]]; then
-  echo "[run_demo] DISPLAY vazio — em GPU na nuvem use:" >&2
-  echo "    ./run_demo.sh --livestream" >&2
+if [[ -z "${DISPLAY:-}" && "$*" != *"--livestream"* && "$*" != *"--headless"* && "$*" != *"--record"* ]]; then
+  echo "[run_demo] DISPLAY vazio — para o professor use:" >&2
+  echo "    ./run_demo.sh --livestream              # WebRTC no laptop (TCP 49100 / UDP 47998)" >&2
+  echo "    PUBLIC_IP=<ip> ./run_demo.sh --livestream" >&2
+  echo "    ./run_demo.sh --record                  # vídeo 90 s em output/adcs_class.mp4" >&2
   echo "  ou suba um desktop/VNC e exporte DISPLAY=:1" >&2
 fi
 
@@ -29,6 +31,7 @@ if [[ -f /usr/share/glvnd/egl_vendor.d/10_nvidia.json ]]; then
   export __EGL_VENDOR_LIBRARY_FILENAMES="${__EGL_VENDOR_LIBRARY_FILENAMES:-/usr/share/glvnd/egl_vendor.d/10_nvidia.json}"
 fi
 
-echo "[run_demo] teclas: D S H R N A modos · arraste órbita · Shift-arraste / 1–6 T torque · E eclipse · L aula · I ruído · C 7–0 câmera · P pausa"
+echo "[run_demo] aula: D S A · 1–3 T · C 7–0 câmera · Esc reset · M mais"
+echo "[run_demo] professor: ./run_demo.sh --livestream   ou   ./run_demo.sh --record"
 echo "[run_demo] sequência auto: ~30 s detumble → apontamento solar (A retoma)"
 exec "$VENV/bin/python" "$ROOT/isaac/run_adcs_demo.py" "$@"

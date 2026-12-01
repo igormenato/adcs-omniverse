@@ -323,7 +323,7 @@ dd {
   gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
-.row.modes { grid-template-columns: 1fr 1fr; }
+.row.modes { grid-template-columns: 1fr 1fr 1fr; }
 .row.cams { grid-template-columns: 1fr 1fr 1fr; }
 .row.toggles { grid-template-columns: 1fr 1fr 1fr; margin-top: var(--space-5); }
 button {
@@ -352,10 +352,23 @@ button.tumble {
   color: var(--warn);
 }
 #pulse { width: 100%; margin-bottom: var(--space-2); }
+#maisBtn {
+  width: 100%;
+  margin-top: var(--space-5);
+  color: var(--muted);
+}
+#maisBtn.on {
+  color: var(--gold);
+  border-color: var(--gold);
+}
 #resetBtn {
   width: 100%;
   margin-top: var(--space-2);
   color: var(--muted);
+}
+body:not(.hud-more) #hud .more,
+body:not(.hud-more) #controls .more {
+  display: none;
 }
 kbd {
   font-family: var(--mono);

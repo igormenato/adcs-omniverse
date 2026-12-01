@@ -53,6 +53,7 @@ def bind_carb_keyboard(on_key: Callable[[str, bool], None]) -> object | None:
         ("H", "h"),
         ("I", "i"),
         ("L", "l"),
+        ("M", "m"),
         ("N", "n"),
         ("P", "p"),
         ("R", "r"),

@@ -1,6 +1,6 @@
 # ADCS CubeSat 2U — Isaac Sim / Omniverse
 
-Simulação **apresentável** de um CubeSat 2U em LEO (~500 km) com malha fechada de ADCS: **detumble → apontamento solar / hold / rate hold / nadir lite**, **3 rodas + MTQ dump**, HUD PT+EN, **arraste orbita a câmera**, **eclipse da Terra** (CSS apaga), e um **roteiro de aula de 2 min** no ecrã.
+Simulação **apresentável** de um CubeSat 2U em LEO (~500 km) com malha fechada de ADCS: **detumble → apontamento solar**, **3 rodas + MTQ dump**, HUD de aula (D / S / Auto, 1–3 ou T, câmeras, Esc; extras em **Mais**), **arraste orbita a câmera**, e vídeo headless/livestream para o professor.
 
 ![HUD WebGL — CubeSat 2U, Terra, vetores e telemetria](docs/media/webgl_hud.png)
 
@@ -25,16 +25,27 @@ Ubuntu limpo + driver NVIDIA + GPU. Isaac **não** precisa vir pré-instalado.
 git clone https://github.com/igormenato/adcs-omniverse.git
 cd adcs-omniverse
 ./install.sh          # uv sync + Isaac Sim 4.5.0 (Python 3.10 próprio) + bsk 2.12.2
-./run_demo.sh         # viewport; auto 30 s detumble → Sol; D S H R N A / 1–6 T / câmera 7–0
+./run_demo.sh         # viewport; auto 30 s detumble → Sol; D S A / 1–3 T / câmera 7–0 / Esc / M
 ```
 
 Versões pinadas: **Python 3.10** (`.python-version` + `uv.lock`), **Isaac Sim 4.5.0** (CPython 3.10 **dele**, em `.venv-isaac`), **bsk==2.12.2**. EULA: o script exporta `OMNI_KIT_ACCEPT_EULA=YES`.
 
-GPU na nuvem **sem** desktop:
+### Professor — vídeo sem desktop (caixa RTX)
+
+GPU na nuvem, sem `DISPLAY`. Escolha **um**:
 
 ```bash
-./run_demo.sh --livestream    # WebRTC; cliente Omniverse Streaming / WebRTC
+# 1) Assistir no laptop (WebRTC). Cliente: Isaac Sim WebRTC Streaming Client.
+./run_demo.sh --livestream
+# nuvem: PUBLIC_IP=<ip-público> ./run_demo.sh --livestream
+# portas: TCP 49100 (sinal) + UDP 47998 (stream). NVENC; não A100.
+
+# 2) Gravado, 90 s, mp4 para passar na aula.
+./run_demo.sh --record                      # output/adcs_class.mp4
+./run_demo.sh --record aula.mp4 --duration 120
 ```
+
+Docs do cliente: https://docs.isaacsim.omniverse.nvidia.com/latest/installation/manual_livestream_clients.html
 
 Sem NVIDIA / para ensaiar o HUD agora:
 
@@ -61,18 +72,19 @@ Sequência **auto** (tecla `A` retoma):
 1. **0–30 s — DETUMBLING.** Rate-damping nas 3 RWs. O CubeSat começa girando (~20 °/s).
 2. **30 s+ — APONTAMENTO SOLAR.** Face dourada **+Z** alinha com o Sol. PD/MRP nas mesmas rodas.
 
-Modos **manuais** (teclado ou botões no HUD — Isaac e WebGL iguais):
+HUD de aula (teclado ou botões — Isaac e WebGL iguais). Só isto no ecrã:
 
-| Modo | Tecla | O que faz |
+| | Tecla | O que faz |
 |---|---|---|
 | Detumble | `D` | Amortece ω → 0 |
-| Sun-point | `S` | +Z ao Sol (aquisição) |
-| Sun-point hold | `H` | Hold solar mais firme (ganhos maiores) |
-| Rate hold | `R` | Captura ω atual e segura |
-| Nadir lite | `N` | −Z para a Terra (apontamento reduzido, sem yaw) |
+| Sun-point | `S` | +Z ao Sol |
 | Auto | `A` | Volta à sequência 30 s → Sol |
+| Distúrbio | `1` `2` `3` ou `T` | Torque +X/+Y/+Z enquanto segura, ou um tumble |
+| Câmera | `C` / `7`–`0` | Chase / perfil / limbo / wide |
+| Reset | `Esc` | Volta ao detumble auto |
+| **Mais** | `M` | Hold / rate / nadir, 4–6, pulso, nível, ruído, eclipse, aula |
 
-3. **Destaque da aula — distúrbio.** Segure `1`/`2`/`3` (+X/Y/Z) ou `4`/`5`/`6` (−); solte e o ADCS amortece. Auto-repeat do teclado **não** trava o torque. `T` tumble. `[` `]` nível. **Arraste** o CubeSat para orbitar a câmera; **Shift-arraste** (ou os botões 1–6) ainda aplica τ. A seta **laranja** é o torque. Se as rodas saturam, os **MTQ descarregam momento no B**; `Esc` zera a sim (`W` ainda zera as rodas na hora).
+3. **Destaque da aula — distúrbio.** Segure `1`/`2`/`3` (+X/Y/Z); solte e o ADCS amortece. `T` é o tumble de um clique. Auto-repeat do teclado **não** trava o torque. **Arraste** para orbitar a câmera; **Shift-arraste** ainda aplica τ. A seta **laranja** é o torque. Se as rodas saturam, os **MTQ descarregam momento no B**; `Esc` zera a sim.
 4. **Eclipse.** `E` salta a anomalia para a umbra (a órbita de 95 min não cabe na demo). CSS vão a zero; sun-point **segura a taxa** em vez de perseguir um Sol inventado. `E` de novo volta ao lado diurno.
 5. **Roteiro de 2 min.** `L` abre o cartão de aula (PT + EN). Aos ~0:36 aponta ao Sol; aos ~1:20 entra em eclipse; aos ~1:45 volta ao Sol.
 
@@ -80,25 +92,21 @@ Há um tumble **scriptado em t ≈ 48 s** no replay gravado, para o vídeo mesmo
 
 ### Teclas (Isaac = WebGL)
 
+Aula (sempre visíveis):
+
 | Tecla | Ação |
 |---|---|
-| `D` `S` `H` `R` `N` `A` | Modos (acima) |
+| `D` `S` `A` | Detumble / sun-point / auto |
 | Arrastar | Órbita a câmera em torno do CubeSat |
-| Shift-arrastar o CubeSat | Torque no corpo enquanto segura; soltar → ADCS recupera |
 | `1` `2` `3` | Torque sustentado +X +Y +Z (corpo) enquanto segura |
-| `4` `5` `6` | Idem, sentido contrário |
 | `T` | Impulso de tumble aleatório (~18 °/s) |
-| `E` | Saltar para eclipse / lado diurno |
-| `L` | Ligar/desligar roteiro de aula (2 min) |
-| `[` `]` | Nível de distúrbio leve / médio / forte |
-| `I` | Liga/desliga ruído de sensores |
-| `C` / `7` `8` `9` `0` | Cicla câmera · chase / perfil / limbo / wide (`sun` no HUD) |
-| `P` | Pausa a física |
-| `W` | Zero instantâneo das rodas (atalho de demo; o dump de voo é MTQ) |
-| `Esc` / `X` | Reset da sim (volta ao detumble auto) |
-| Botões no overlay | Igual às teclas |
+| `C` / `7` `8` `9` `0` | Cicla câmera · chase / perfil / limbo / wide |
+| `Esc` / `X` | Reset da sim |
+| `M` | Abre **Mais** |
 
-Vetores na cena: **RGB = eixos do corpo**, amarelo = Sol (CSS), magenta = **B**, ciano = **ω**, laranja = **τ usuário**. HUD desenhado PT+EN: modo, |ω|, erro solar/nadir, barras de RPM com saturação, ruído, câmera, distúrbio.
+Atrás de **Mais** (teclas ainda funcionam com o painel fechado): `H` hold solar, `R` rate hold, `N` nadir, `4`–`6` torque −, pulso +Y, `[` `]` nível, `I` ruído, `E` eclipse, `L` aula 2 min, `P` pausa, `W` zero RW, Shift-arraste τ.
+
+Vetores na cena: **RGB = eixos do corpo**, amarelo = Sol (CSS), magenta = **B**, ciano = **ω**, laranja = **τ usuário**. HUD de aula: modo, |ω|, erro solar, barras de RPM.
 
 ## O que falar em aula (2 min no ecrã, tecla `L`)
 
@@ -110,7 +118,7 @@ O cartão no viewport é o roteiro. Em voz:
 4. “Apontamento solar: o +Z (face dourada / células) vai para o Sol, e a câmera enquadra o disco.”
 5. **Highlight:** “Aperto a tecla 2 — seta laranja. Solto: o ADCS rejeita o torque. Shift-arraste também. Se saturar, os magnetorquers descarregam momento no campo B.”
 6. “`E`: a Terra tapa o Sol. CSS apagam; sem Sol o FSW segura a taxa, não inventa um vetor.”
-7. “Modos extras: hold solar (`H`), hold de taxa (`R`), nadir lite (`N`). Sensores 2U: gyro, mag, CSS, GPS. FSW Basilisk (`cssWlsEst`, `sunSafePoint` MRP, dump MTQ no B) **sem** a dinâmica do Basilisk.”
+7. “Modos extras (Mais, `M`): hold solar (`H`), hold de taxa (`R`), nadir lite (`N`). Sensores 2U: gyro, mag, CSS, GPS. FSW Basilisk (`cssWlsEst`, `sunSafePoint` MRP, dump MTQ no B) **sem** a dinâmica do Basilisk.”
 8. “Dump: MTQ no B. Sem star tracker, sem HIL. `Esc` reseta a aula.”
 
 ## Arquitetura (para a pergunta “por que não o 42 / Orekit?”)
@@ -143,7 +151,8 @@ Basilisk **não** roda `spacecraft` / MuJoCo ao lado do Isaac. Se `bsk` quebrar 
 
 ## Cloud GPU — pegadinhas
 
-- **Sem `DISPLAY`:** `./run_demo.sh --livestream` (WebRTC). Xvfb **não** substitui RTX (software GL).
+- **Sem `DISPLAY`:** `./run_demo.sh --livestream` (WebRTC no laptop) ou `./run_demo.sh --record` (mp4). Xvfb **não** substitui RTX (software GL).
+- **Livestream:** cliente [Isaac Sim WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/manual_livestream_clients.html). Host = IP da caixa; TCP **49100** + UDP **47998**. Nuvem: `PUBLIC_IP=`. NVENC obrigatório (não A100). Uma sessão por instância.
 - **Desktop remoto:** XFCE/GNOME + VNC/DCV/noVNC, depois `export DISPLAY=:1` e `./run_demo.sh`.
 - **EGL/Vulkan:** se a viewport abre preta, `nvidia-smi` tem que listar a GPU e o ICD deve ser NVIDIA, não Mesa.
 - **Docker:** precisa `--gpus all` e `-e NVIDIA_DRIVER_CAPABILITIES=all`. Ver `Dockerfile` (imagem `nvcr.io/nvidia/isaac-sim:4.5.0`).
@@ -196,11 +205,14 @@ O fallback WebGL carrega glTF/GLB/OBJ/FBX. USD fica no Isaac; para o HUD no brow
 .python-version  pyproject.toml  uv.lock
 install.sh  run_demo.sh  run_fallback.sh
 isaac/run_adcs_demo.py     # entry Isaac 4.x (SimulationApp primeiro)
+isaac/livestream.py        # WebRTC professor (--livestream)
+isaac/record.py            # viewport → mp4 (--record)
 src/adcs_sim/              # 6DOF, sensores, RWs, FSW factory
 src/adcs_sim/controller_bsk.py   # só FSW Basilisk
 src/adcs_sim/controller_pd.py    # PD in-repo (5 modos)
 src/adcs_sim/commands.py         # teclado/HUD compartilhado Isaac = WebGL
-src/adcs_sim/hud_copy.py         # strings PT+EN
+src/adcs_sim/hud_copy.py         # strings PT+EN (aula vs Mais)
+src/adcs_sim/video.py            # PNG → mp4 (./run_demo.sh --record)
 src/adcs_sim/camera.py           # presets chase/perfil/limbo/sol/wide
 src/adcs_sim/lesson.py           # roteiro de aula 2 min (PT+EN)
 fallback/serve.py web/     # HUD PT+EN + Three.js
@@ -221,4 +233,5 @@ uv run python tests/test_mesh.py
 uv run python tests/test_mtq.py
 uv run python tests/test_scene_vis.py
 uv run python tests/test_bsk_fsw.py
+uv run python tests/test_hud_class.py
 ```
