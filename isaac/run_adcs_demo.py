@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
+from isaac.livestream import enable_extensions, prepare_kit_argv, print_professor_help, public_ip
+from isaac.record import ViewportRecorder
+
 os.environ.setdefault("OMNI_KIT_ACCEPT_EULA", "YES")
 os.environ.setdefault("NVIDIA_DRIVER_CAPABILITIES", "all")
 
@@ -24,6 +27,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="CubeSat 2U ADCS — Isaac Sim 4.x")
     p.add_argument("--headless", action="store_true")
     p.add_argument("--livestream", action="store_true", help="WebRTC stream (cloud GPU, no DISPLAY)")
+    p.add_argument(
+        "--public-ip",
+        default=None,
+        help="Public IP for livestream (or env PUBLIC_IP). Opens TCP 49100 / UDP 47998.",
+    )
+    p.add_argument(
+        "--record",
+        nargs="?",
+        const="output/adcs_class.mp4",
+        default=None,
+        metavar="MP4",
+        help="Headless class video (default output/adcs_class.mp4, 90 s if --duration omitted)",
+    )
     p.add_argument("--engine", default="auto", choices=["auto", "bsk", "pd"])
     p.add_argument("--duration", type=float, default=0.0, help="Seconds; 0 = until the window closes")
     p.add_argument("--width", type=int, default=1920)
@@ -80,8 +96,13 @@ def _enable_rtx_sun_look() -> None:
 
 def main() -> int:
     args = parse_args()
+    if args.record:
+        args.headless = True
+        if args.duration <= 0:
+            args.duration = 90.0
     if args.livestream:
         args.headless = True
+        prepare_kit_argv(public=public_ip(args.public_ip))
 
     config = {
         "width": args.width,
@@ -89,6 +110,7 @@ def main() -> int:
         "window_width": args.width,
         "window_height": args.height,
         "headless": bool(args.headless),
+        "hide_ui": False,
         "renderer": "RayTracedLighting",
         "anti_aliasing": 3,
     }
@@ -98,33 +120,24 @@ def main() -> int:
         print(
             "Isaac Sim não encontrado neste Python.\n"
             "Na caixa RTX:  ./install.sh && ./run_demo.sh\n"
+            "  professor:   ./run_demo.sh --livestream\n"
+            "  vídeo:       ./run_demo.sh --record\n"
             "Sem GPU:        ./run_fallback.sh"
         )
         return 2
 
     simulation_app = SimulationApp(config)
 
+    recorder = None
     if args.livestream:
-        for ext in (
-            "omni.kit.livestream.webrtc",
-            "omni.kit.livestream.native",
-            "isaacsim.streaming",
-        ):
-            try:
-                from isaacsim.core.utils.extensions import enable_extension
-
-                enable_extension(ext)
-                print(f"[adcs] livestream extension: {ext}")
-                break
-            except Exception:
-                try:
-                    from omni.isaac.core.utils.extensions import enable_extension as enable_extension_old
-
-                    enable_extension_old(ext)
-                    print(f"[adcs] livestream extension: {ext}")
-                    break
-                except Exception:
-                    continue
+        ext = enable_extensions()
+        if ext is None:
+            print("[adcs] nenhuma extensão de livestream carregou; confira o Kit log.")
+        print_professor_help(public=public_ip(args.public_ip))
+    if args.record:
+        recorder = ViewportRecorder(Path(args.record))
+        recorder.bind()
+        print(f"[adcs] --record {args.duration:.0f} s → {args.record}")
 
     import omni.usd
 
@@ -165,7 +178,9 @@ def main() -> int:
         result = handle_key(sim, name, pressed)
         if result.camera:
             apply_cam(result.camera)
-        if result.note:
+        if result.note == "mais":
+            hud.toggle_more()
+        elif result.note:
             print(f"[adcs] {result.note}")
 
     hud = TelemetryHud(sim, apply_cam)
@@ -211,10 +226,14 @@ def main() -> int:
                 _apply_camera(stage, "sun", sun_eci)
             hud.update(fr, sim.engine_label)
             simulation_app.update()
+            if recorder is not None:
+                recorder.grab()
         step += 1
         if max_steps is not None and step >= max_steps:
             break
 
+    if recorder is not None:
+        recorder.finish()
     simulation_app.close()
     return 0
 

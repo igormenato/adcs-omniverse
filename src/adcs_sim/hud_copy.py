@@ -75,7 +75,17 @@ BANNER_PAUSE_EN = "PAUSED — physics frozen (P resumes)"
 BANNER_ECLIPSE_PT = "ECLIPSE — CSS apagados; FSW segura a taxa"
 BANNER_ECLIPSE_EN = "ECLIPSE — CSS dark; FSW holds rate"
 
-KEYS_HELP = [
+# Class HUD: few buttons the lecturer actually presses.
+KEYS_HELP_CLASS = [
+    ("D S A", "modos · modes"),
+    ("1–3  T", "distúrbio · disturbance"),
+    ("C  7–0  arraste", "câmera · camera"),
+    ("Esc / X", "reset sim"),
+    ("M", "mais · more"),
+]
+
+# Full map behind the "Mais" toggle (keys still work with the panel closed).
+KEYS_HELP_MORE = [
     ("D S H R N A", "modos · modes"),
     ("1–6  T", "distúrbio · disturbance"),
     ("Shift-arraste", "torque ponteiro · pointer torque"),
@@ -87,7 +97,12 @@ KEYS_HELP = [
     ("P", "pausa · pause"),
     ("W", "reset RW (demo)"),
     ("Esc / X", "reset sim"),
+    ("M", "mais · more"),
 ]
+
+KEYS_HELP = KEYS_HELP_CLASS
+MAIS_PT = "Mais"
+MAIS_EN = "More"
 
 
 def mode_badge(mode: Mode | str) -> str:
@@ -124,5 +139,6 @@ def torque_badge(level: str) -> str:
     return f"{pt} · {en}"
 
 
-def keys_help_line() -> str:
-    return "   ".join(f"{k} {h}" for k, h in KEYS_HELP)
+def keys_help_line(*, more: bool = False) -> str:
+    items = KEYS_HELP_MORE if more else KEYS_HELP_CLASS
+    return "   ".join(f"{k} {h}" for k, h in items)

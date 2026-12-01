@@ -480,6 +480,8 @@ const MODE_CLASS = {
   RATE_HOLD: "rate",
   NADIR: "nadir",
 };
+const KEYS_CLASS = "D S A modo · 1–3 T distúrbio · C 7–0 câmera · Esc reset · M mais";
+const KEYS_MORE = "D S H R N A modo · 1–6 T distúrbio · E eclipse · L aula · [ ] nível · I ruído · C 7–0 câmera · P pausa · W RW · Esc reset · M mais";
 const LEVEL_PT = { light: "Leve · Light", med: "Médio · Medium", hard: "Forte · Hard" };
 const CAM_PT = {
   chase: "Perseguição · Chase",
@@ -644,6 +646,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (k === "t") { postInput({ type: "tumble" }); return; }
+  if (k === "m") {
+    toggleMais();
+    e.preventDefault();
+    return;
+  }
   if ("dshrnaiwp[]-=cxel".includes(k)) {
     postInput({ type: "key", key: k, pressed: true });
     return;
@@ -703,8 +710,23 @@ document.querySelectorAll("button[data-cam]").forEach((btn) => {
 document.querySelectorAll("button[data-level]").forEach((btn) => {
   btn.addEventListener("click", () => postInput({ type: "torque_level", level: btn.dataset.level }));
 });
+function setMais(on) {
+  document.body.classList.toggle("hud-more", on);
+  const btn = el("maisBtn");
+  if (btn) {
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  const keys = el("keys");
+  if (keys) keys.textContent = on ? KEYS_MORE : KEYS_CLASS;
+}
+function toggleMais() {
+  setMais(!document.body.classList.contains("hud-more"));
+}
+
 el("tumble").addEventListener("click", () => postInput({ type: "tumble" }));
 el("pulse").addEventListener("click", () => postInput({ type: "pulse", axis: 1, sign: 1 }));
+el("maisBtn").addEventListener("click", toggleMais);
 el("noiseBtn").addEventListener("click", () => postInput({ type: "noise" }));
 el("pauseBtn").addEventListener("click", () => postInput({ type: "pause" }));
 el("rwBtn").addEventListener("click", () => postInput({ type: "wheels_reset" }));

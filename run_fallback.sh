@@ -32,5 +32,5 @@ fi
 
 echo "[fallback] FSW: tenta Basilisk (bsk no uv.lock), senão PD in-repo"
 echo "[fallback] http://${HOST}:${PORT}/"
-echo "[fallback] teclas: D S H R N A modos · arraste órbita · Shift-arraste / 1–6 T torque · E eclipse · L aula · I ruído · C 7–0 câmera · P pausa"
+echo "[fallback] aula: D S A · 1–3 T · C 7–0 câmera · Esc reset · M mais"
 exec uv run python "$ROOT/fallback/serve.py" --host "$HOST" --port "$PORT" "$@"

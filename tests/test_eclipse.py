@@ -98,9 +98,12 @@ def test_drag_torque_then_adcs_recovers():
 
 def test_keys_help_orbit_vs_torque():
     line = keys_help_line()
-    assert "1–6" in line
-    assert "Shift-arraste" in line
+    assert "1–3" in line
+    assert "M" in line
     assert "arraste" in line
+    more = keys_help_line(more=True)
+    assert "1–6" in more
+    assert "Shift-arraste" in more
 
 
 def test_lesson_beats_cover_two_minutes():
@@ -111,8 +114,7 @@ def test_lesson_beats_cover_two_minutes():
     assert "500 km" in beat.pt
     j, drag = beat_at(60.0)
     assert j == 3
-    assert "1–6" in drag.pt
-    assert "arraste" in drag.pt
+    assert "1–3" in drag.pt
     k, ecl = beat_at(90.0)
     assert k == 4
     assert "Eclipse" in ecl.pt
