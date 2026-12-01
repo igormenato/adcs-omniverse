@@ -55,6 +55,15 @@ RW_SAT_FRAC = 0.92  # HUD / flag threshold vs mechanical stop
 # Residual dipole (A·m^2) — cheap disturbance
 RESIDUAL_DIPOLE_B = np.array([0.04, -0.02, 0.01], dtype=float)
 
+# Magnetorquers (body-aligned coils). Dipole is demo-scaled so a saturated
+# 2U wheel (~9 mN·m·s) dumps in tens of seconds at LEO |B|~3e-5 T.
+# Flight 2U rods are typically 0.2–2 A·m²; keep the law (m = k h×B / |B|²).
+MTQ_M_MAX = 150.0  # A·m², teaching-scaled so |m×B| can match RW u_max at LEO |B|
+MTQ_K_DUMP = 0.25
+MTQ_K_BDOT = 4.0e5  # A·m² / (rad/s · T) — B-dot rate damp while dumping
+MTQ_DUMP_ON_FRAC = 0.70
+MTQ_DUMP_OFF_FRAC = 0.35
+
 # Sun face: body +Z. Nadir lite: body −Z toward Earth.
 SUN_BODY_CMD = np.array([0.0, 0.0, 1.0], dtype=float)
 NADIR_BODY_CMD = np.array([0.0, 0.0, -1.0], dtype=float)
@@ -86,6 +95,11 @@ class CubeSat2U:
     rw_rpm_max: float = RW_RPM_MAX
     rw_gs: np.ndarray = field(default_factory=lambda: RW_GS.copy())
     residual_dipole_b: np.ndarray = field(default_factory=lambda: RESIDUAL_DIPOLE_B.copy())
+    mtq_m_max: float = MTQ_M_MAX
+    mtq_k_dump: float = MTQ_K_DUMP
+    mtq_k_bdot: float = MTQ_K_BDOT
+    mtq_dump_on: float = MTQ_DUMP_ON_FRAC
+    mtq_dump_off: float = MTQ_DUMP_OFF_FRAC
     sun_body_cmd: np.ndarray = field(default_factory=lambda: SUN_BODY_CMD.copy())
     nadir_body_cmd: np.ndarray = field(default_factory=lambda: NADIR_BODY_CMD.copy())
 

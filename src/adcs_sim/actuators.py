@@ -52,12 +52,58 @@ class ReactionWheels:
     def saturated(self) -> np.ndarray:
         return self.sat_speed | (self.frac() >= RW_SAT_FRAC) | self.sat_torque
 
+    def momentum(self) -> np.ndarray:
+        gs = self.vehicle.rw_gs
+        return gs @ (self.vehicle.rw_inertia * self.omega)
+
     def reset(self) -> None:
-        """Demo-only dump. Flight hardware would need magnetorquers."""
+        """Esc / W demo zero. Flight dump is Magnetorquers.command()."""
         self.omega[:] = 0.0
         self.u[:] = 0.0
         self.sat_speed[:] = False
         self.sat_torque[:] = False
+
+
+class Magnetorquers:
+    """3-axis coils. τ = m × B. Dump law: m = k (h_w × B) / |B|²."""
+
+    def __init__(self, vehicle: CubeSat2U):
+        self.vehicle = vehicle
+        self.m = np.zeros(3)
+        self.dumping = False
+        self.last_tau = np.zeros(3)
+
+    def reset(self) -> None:
+        self.m[:] = 0.0
+        self.dumping = False
+        self.last_tau[:] = 0.0
+
+    def update_dump(self, h_w: np.ndarray, rw_frac: np.ndarray) -> None:
+        mx = float(np.max(np.abs(np.asarray(rw_frac, dtype=float).reshape(3))))
+        on = self.vehicle.mtq_dump_on
+        off = self.vehicle.mtq_dump_off
+        if self.dumping:
+            self.dumping = mx > off
+        else:
+            self.dumping = mx > on
+
+    def dipole_cmd(self, h_w: np.ndarray, b_b: np.ndarray, omega: np.ndarray | None = None) -> np.ndarray:
+        if not self.dumping:
+            self.m[:] = 0.0
+            return self.m
+        b = np.asarray(b_b, dtype=float).reshape(3)
+        h = np.asarray(h_w, dtype=float).reshape(3)
+        b2 = float(np.dot(b, b)) + 1e-16
+        m_max = self.vehicle.mtq_m_max
+        m = self.vehicle.mtq_k_dump * np.cross(h, b) / b2
+        if omega is not None:
+            m = m + self.vehicle.mtq_k_bdot * np.cross(np.asarray(omega, dtype=float).reshape(3), b)
+        self.m = np.clip(m, -m_max, m_max)
+        return self.m
+
+    def torque(self, b_b: np.ndarray) -> np.ndarray:
+        self.last_tau = np.cross(self.m, np.asarray(b_b, dtype=float).reshape(3))
+        return self.last_tau
 
 
 def clip_rw_torque(u: np.ndarray, umax: float = RW_U_MAX) -> np.ndarray:

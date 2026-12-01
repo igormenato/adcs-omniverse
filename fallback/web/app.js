@@ -259,10 +259,14 @@ function fmt(v, d = 1) {
 const el = (id) => document.getElementById(id);
 let last = null;
 
-async function postInput(payload) {
-  try {
-    await fetch("/api/input", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-  } catch (_) { /* playback-only */ }
+let inputQueue = Promise.resolve();
+function postInput(payload) {
+  inputQueue = inputQueue.then(async () => {
+    try {
+      await fetch("/api/input", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    } catch (_) { /* playback-only */ }
+  });
+  return inputQueue;
 }
 
 const MODE_CLASS = {
@@ -320,6 +324,10 @@ function applyState(s) {
   el("nadir").textContent = `${(s.nadir_err_deg || 0).toFixed(1)} °`;
   el("tau").textContent = `${fmt((s.tau_user || [0, 0, 0]).map((x) => x * 1e3))} mN·m`;
   el("held").textContent = (s.held_axes && s.held_axes.length) ? s.held_axes.join("  ") : "—";
+  if (el("mtq")) {
+    const m = s.mtq_am2 || [0, 0, 0];
+    el("mtq").textContent = `${fmt(m, 2)} A·m²${s.mtq_dumping ? "  DUMP" : ""}`;
+  }
   el("level").textContent = LEVEL_PT[s.torque_level] || s.torque_level || "—";
   el("noise").textContent = s.sensor_noise ? "ON" : "OFF";
   el("cam").textContent = CAM_PT[s.camera] || s.camera || cameraPreset;
@@ -354,19 +362,22 @@ function applyState(s) {
     el("bannerPt").textContent = "PAUSADO — física congelada (P continua)";
     el("bannerEn").textContent = "PAUSED — physics frozen (P resumes)";
   } else if (s.user_active) {
-    banner.className = s.rw_any_sat ? "sat" : "hit";
-    const satPt = s.rw_any_sat ? "  ·  RW SAT" : "";
-    const satEn = s.rw_any_sat ? "  ·  RW SAT" : "";
-    el("bannerPt").textContent = "DISTÚRBIO APLICADO — o ADCS está rejeitando o torque" + satPt;
-    el("bannerEn").textContent = "DISTURBANCE ON — ADCS is rejecting the torque" + satEn;
+    banner.className = s.rw_any_sat || s.mtq_dumping ? "sat" : "hit";
+    const extra = (s.rw_any_sat ? "  ·  RW SAT" : "") + (s.mtq_dumping ? "  ·  MTQ dump" : "");
+    el("bannerPt").textContent = "DISTÚRBIO APLICADO — o ADCS está rejeitando o torque" + extra;
+    el("bannerEn").textContent = "DISTURBANCE ON — ADCS is rejecting the torque" + extra;
+  } else if (s.mtq_dumping) {
+    banner.className = "sat";
+    el("bannerPt").textContent = "MTQ DESAT — coils descarregam as rodas no B (Esc = reset)";
+    el("bannerEn").textContent = "MTQ DESAT — coils dumping wheels into B (Esc = reset)";
   } else if (s.rw_any_sat) {
     banner.className = "sat";
-    el("bannerPt").textContent = "RODA SATURADA — sem MTQ não há dump de momento (Esc = reset)";
-    el("bannerEn").textContent = "WHEEL SATURATED — no MTQ, no momentum dump (Esc = reset)";
+    el("bannerPt").textContent = "RODA SATURADA — MTQ dump de momento no campo B";
+    el("bannerEn").textContent = "WHEEL SATURATED — MTQ dumping momentum into B";
   } else {
     banner.className = "ok";
-    el("bannerPt").textContent = "LEO ~500 km · 3 RW · MTQ visual (coil dump · FSW só RW)";
-    el("bannerEn").textContent = "LEO ~500 km · 3 RW · visual MTQ coils (FSW is RW-only)";
+    el("bannerPt").textContent = "LEO ~500 km · 3 RW · MTQ dump no campo B";
+    el("bannerEn").textContent = "LEO ~500 km · 3 RW · MTQ momentum dump into B";
   }
 }
 
@@ -383,8 +394,10 @@ window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (REPEAT.has(k)) {
+    if (held.has(k)) return;
     held.add(k);
     postInput({ type: "key", key: k, pressed: true });
+    e.preventDefault();
     return;
   }
   if (k === "t") { postInput({ type: "tumble" }); return; }
@@ -399,12 +412,23 @@ window.addEventListener("keydown", (e) => {
   }
   if (PRESET_KEYS[k]) applyPreset(PRESET_KEYS[k]);
 });
+function releaseTorqueKeys() {
+  for (const k of [...held]) {
+    held.delete(k);
+    postInput({ type: "key", key: k, pressed: false });
+  }
+  postInput({ type: "release" });
+}
 window.addEventListener("keyup", (e) => {
   const k = e.key.toLowerCase();
   if (REPEAT.has(k)) {
     held.delete(k);
     postInput({ type: "key", key: k, pressed: false });
   }
+});
+window.addEventListener("blur", releaseTorqueKeys);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) releaseTorqueKeys();
 });
 document.querySelectorAll("button[data-axis]").forEach((btn) => {
   const axis = Number(btn.dataset.axis);

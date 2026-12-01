@@ -16,6 +16,8 @@ from adcs_sim.hud_copy import (
     BANNER_IDLE_PT,
     BANNER_PAUSE_EN,
     BANNER_PAUSE_PT,
+    BANNER_DUMP_EN,
+    BANNER_DUMP_PT,
     BANNER_SAT_EN,
     BANNER_SAT_PT,
     camera_badge,
@@ -80,6 +82,7 @@ class TelemetryHud:
                 lab("bary", "Y ------------")
                 lab("barz", "Z ------------")
                 lab("sat", "Saturação RW · RW sat: não · no")
+                lab("mtq", "MTQ = [0 0 0] A·m²")
                 lab("tau", "Distúrbio τ · Disturbance = [0 0 0] mN·m")
                 lab("noise", "Ruído sensores · Sensor noise: ON")
                 lab("level", "Nível τ · Torque level: Médio · Medium")
@@ -140,7 +143,10 @@ class TelemetryHud:
             banner = f"{BANNER_PAUSE_PT}  /  {BANNER_PAUSE_EN}"
         elif frame.user_active:
             extra = "  ·  RW SAT" if frame.rw_any_sat else ""
+            extra += "  ·  MTQ dump" if frame.mtq_dumping else ""
             banner = f"{BANNER_HIT_PT}  /  {BANNER_HIT_EN}  ({axes}){extra}"
+        elif frame.mtq_dumping:
+            banner = f"{BANNER_DUMP_PT}  /  {BANNER_DUMP_EN}"
         elif frame.rw_any_sat:
             banner = f"{BANNER_SAT_PT}  /  {BANNER_SAT_EN}"
         else:
@@ -163,6 +169,8 @@ class TelemetryHud:
             "bary": f"Y {_bar(frac[1])}  {rpm[1]:+.0f} RPM" + ("  SAT" if sat[1] else ""),
             "barz": f"Z {_bar(frac[2])}  {rpm[2]:+.0f} RPM" + ("  SAT" if sat[2] else ""),
             "sat": f"{field_label('sat')}: {sat_txt}",
+            "mtq": f"{field_label('mtq')} = {_fmt_vec(frame.mtq_am2 or [0, 0, 0], 2)} A·m²"
+            + ("  DUMP" if frame.mtq_dumping else ""),
             "tau": f"{field_label('tau')} = {_fmt_vec(np.array(frame.tau_user)*1e3)} mN·m  ({axes})",
             "noise": f"{field_label('noise')}: {noise}",
             "level": f"{field_label('level')}: {torque_badge(frame.torque_level)}",

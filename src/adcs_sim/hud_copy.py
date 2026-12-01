@@ -45,6 +45,7 @@ FIELD_PT_EN = {
     "point": ("Erro de apontamento", "Pointing error"),
     "rpm": ("Rodas", "Wheels"),
     "sat": ("Saturação RW", "RW saturation"),
+    "mtq": ("MTQ", "MTQ"),
     "u": ("u motor", "Motor u"),
     "tau": ("Distúrbio τ", "Disturbance τ"),
     "noise": ("Ruído sensores", "Sensor noise"),
@@ -58,12 +59,14 @@ TITLE_EN = "2U CubeSat ADCS"
 KICKER_PT = "Isaac Sim · fallback WebGL"
 KICKER_EN = "Isaac Sim · WebGL fallback"
 
-BANNER_IDLE_PT = "LEO ~500 km · 3 rodas de reação · sem magnetorquers"
-BANNER_IDLE_EN = "LEO ~500 km · 3 reaction wheels · no magnetorquers"
+BANNER_IDLE_PT = "LEO ~500 km · 3 RW · MTQ dump no campo B"
+BANNER_IDLE_EN = "LEO ~500 km · 3 RW · MTQ momentum dump into B"
 BANNER_HIT_PT = "DISTÚRBIO APLICADO — o ADCS está rejeitando o torque"
 BANNER_HIT_EN = "DISTURBANCE ON — ADCS is rejecting the torque"
-BANNER_SAT_PT = "RODA SATURADA — sem MTQ não há dump de momento"
-BANNER_SAT_EN = "WHEEL SATURATED — no MTQ, no momentum dump"
+BANNER_SAT_PT = "RODA SATURADA — MTQ dump de momento no campo B"
+BANNER_SAT_EN = "WHEEL SATURATED — MTQ dumping momentum into B"
+BANNER_DUMP_PT = "MTQ DESAT — coils descarregam as rodas no B"
+BANNER_DUMP_EN = "MTQ DESAT — coils dumping wheels into B"
 BANNER_PAUSE_PT = "PAUSADO — física congelada (P continua)"
 BANNER_PAUSE_EN = "PAUSED — physics frozen (P resumes)"
 

@@ -166,15 +166,14 @@ export function createVisualFx({ viewport, scene, camera, sat, earth }) {
 
   function update(state, dt) {
     clock += dt;
-    const b = state?.b_b || [0, 0, 0];
-    const bMag = Math.hypot(b[0], b[1], b[2]) || 1e-6;
-    const detumble = state?.mode === "DETUMBLE";
-    const mtqDrive = detumble ? 0.55 + 0.25 * Math.sin(clock * 6) : 0.12 + 0.08 * Math.sin(clock * 2);
-    const emissive = Math.min(1.8, bMag * 0.9 * mtqDrive + (state?.user_active ? 0.25 : 0));
+    const m = state?.mtq_am2 || [0, 0, 0];
+    const mMag = Math.hypot(m[0], m[1], m[2]);
+    const dumping = !!state?.mtq_dumping;
+    const emissive = dumping ? Math.min(2.4, 0.4 + mMag * 0.12) : 0.12;
     for (const c of mtqCoils) {
       const mat = c.children[0].material;
       mat.emissiveIntensity = emissive;
-      mat.emissive.setHex(detumble ? 0xaa44ff : 0x442266);
+      mat.emissive.setHex(dumping ? 0xaa44ff : 0x331155);
     }
 
     const rpm = state?.rw_rpm || [0, 0, 0];
@@ -204,7 +203,7 @@ export function createVisualFx({ viewport, scene, camera, sat, earth }) {
 
     const hot = state?.rw_any_sat || state?.user_active;
     document.body.classList.toggle("fx-hit", !!hot);
-    document.body.classList.toggle("fx-mtq", detumble && bMag > 0.2);
+    document.body.classList.toggle("fx-mtq", dumping);
     document.body.classList.toggle("fx-mesh", !!flightMesh);
   }
 

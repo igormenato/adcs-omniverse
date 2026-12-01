@@ -68,15 +68,28 @@ def bind_carb_keyboard(on_key: Callable[[str, bool], None]) -> object | None:
     ):
         add(key_names, attr, name)
 
+    down = set()
+
     def handler(event, *args, **kwargs):
         del args, kwargs
-        pressed = event.type == carb.input.KeyboardEventType.KEY_PRESS
-        released = event.type == carb.input.KeyboardEventType.KEY_RELEASE
+        et = event.type
+        repeat_t = getattr(carb.input.KeyboardEventType, "KEY_REPEAT", None)
+        if repeat_t is not None and et == repeat_t:
+            return True
+        pressed = et == carb.input.KeyboardEventType.KEY_PRESS
+        released = et == carb.input.KeyboardEventType.KEY_RELEASE
         if not (pressed or released):
             return True
         name = key_names.get(event.input)
-        if name:
-            on_key(name, pressed)
+        if not name:
+            return True
+        if pressed:
+            if name in down:
+                return True
+            down.add(name)
+        else:
+            down.discard(name)
+        on_key(name, pressed)
         return True
 
     return input_iface.subscribe_to_keyboard_events(keyboard, handler)
