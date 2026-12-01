@@ -10,6 +10,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from adcs_sim.commands import handle_key
 from adcs_sim.constants import CubeSat2U, DemoConfig, Mode
 from adcs_sim.controller_bsk import BasiliskFswController
 from adcs_sim.sensors import CSS_FACES, SensorSample, SensorSuite
@@ -87,6 +88,22 @@ def test_bsk_sun_point_rate_damps_in_umbra():
     assert w1 < w0 * 0.55
 
 
+def test_bsk_hold_disturbance_leaves_wheel_stop():
+    """Class path: hold 2 until the Y wheel pegs, then MTQ must take it off SAT."""
+    sim = AdcsSimulation(_bsk_cfg(detumble_s=200.0))
+    sim.set_mode(Mode.DETUMBLE)
+    handle_key(sim, "2", True)
+    sim.run(duration_s=4.0, log_hz=2.0)
+    handle_key(sim, "2", False)
+    mid = sim.snapshot()
+    assert mid.omega_norm_dps > 40.0
+    sim.run(duration_s=12.0, log_hz=2.0)
+    end = sim.snapshot()
+    assert not end.rw_any_sat
+    assert max(end.rw_frac or [1.0]) < 0.92
+    assert abs(end.rw_rpm[1]) < 0.92 * sim.vehicle.rw_rpm_max
+
+
 def test_bsk_mtq_dumps_saturated_wheels():
     sim = AdcsSimulation(_bsk_cfg(detumble_s=200.0))
     sim.set_mode(Mode.DETUMBLE)
@@ -143,6 +160,8 @@ if __name__ == "__main__":
     print("ok sun-point")
     test_bsk_sun_point_rate_damps_in_umbra()
     print("ok eclipse")
+    test_bsk_hold_disturbance_leaves_wheel_stop()
+    print("ok hold desat")
     test_bsk_mtq_dumps_saturated_wheels()
     print("ok dump")
     test_bsk_noisy_imu_css_still_sun_points()

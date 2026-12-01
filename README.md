@@ -84,7 +84,7 @@ HUD de aula (teclado ou botões — Isaac e WebGL iguais). Só isto no ecrã:
 | Reset | `Esc` | Volta ao detumble auto |
 | **Mais** | `M` | Hold / rate / nadir, 4–6, pulso, nível, ruído, eclipse, aula |
 
-3. **Destaque da aula — distúrbio.** Segure `1`/`2`/`3` (+X/Y/Z); solte e o ADCS amortece. `T` é o tumble de um clique. Auto-repeat do teclado **não** trava o torque. **Arraste** para orbitar a câmera; **Shift-arraste** ainda aplica τ. A seta **laranja** é o torque. Se as rodas saturam, os **MTQ descarregam momento no B**; `Esc` zera a sim.
+3. **Destaque da aula — distúrbio.** Segure `1`/`2`/`3` (+X/Y/Z); solte e o ADCS amortece. `T` é o tumble de um clique. Auto-repeat do teclado **não** trava o torque. **Arraste** para orbitar a câmera; **Shift-arraste** ainda aplica τ. A seta **laranja** é o torque. Se as rodas saturam, os **MTQ descarregam o momento perpendicular a B** (dezenas de segundos; a componente // B fica). `W` zera as rodas na hora; `Esc` reseta a aula.
 4. **Eclipse.** `E` salta a anomalia para a umbra (a órbita de 95 min não cabe na demo). CSS vão a zero; sun-point **segura a taxa** em vez de perseguir um Sol inventado. `E` de novo volta ao lado diurno.
 5. **Roteiro de 2 min.** `L` abre o cartão de aula (PT + EN). Aos ~0:36 aponta ao Sol; aos ~1:20 entra em eclipse; aos ~1:45 volta ao Sol.
 

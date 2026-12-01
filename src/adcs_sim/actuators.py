@@ -50,7 +50,8 @@ class ReactionWheels:
         return np.abs(self.rpm()) / mx
 
     def saturated(self) -> np.ndarray:
-        return self.sat_speed | (self.frac() >= RW_SAT_FRAC) | self.sat_torque
+        # Speed stop only. Command clip (sat_torque) is not "the wheel is stuck".
+        return self.sat_speed | (self.frac() >= RW_SAT_FRAC)
 
     def momentum(self) -> np.ndarray:
         gs = self.vehicle.rw_gs
