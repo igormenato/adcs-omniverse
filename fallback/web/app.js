@@ -137,7 +137,7 @@ function rwDisk(axis, pos) {
 const wheels = [rwDisk("x", new THREE.Vector3(0.06, 0, 0)), rwDisk("y", new THREE.Vector3(0, 0.06, 0)), rwDisk("z", new THREE.Vector3(0, 0, 0.04))];
 scene.add(sat);
 
-const visualFx = createVisualFx({ viewport, scene, camera, sat, renderer, earth });
+const visualFx = createVisualFx({ viewport, scene, camera, sat, earth });
 
 function scaleObjectTo2U(obj) {
   const box3 = new THREE.Box3().setFromObject(obj);
@@ -172,6 +172,7 @@ async function tryLoadFlightMesh() {
     placeholder.visible = false;
     scaleObjectTo2U(root);
     sat.add(root);
+    visualFx.onFlightMesh(root);
   };
   const onErr = (e) => console.warn("mesh", e);
   if (ext === ".glb" || ext === ".gltf") gltfLoader().load(info.url, (g) => onOk(g.scene), undefined, onErr);
