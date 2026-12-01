@@ -1,0 +1,10 @@
+# Fallback / host Python (no Isaac). Pin loosely so Isaac's own numpy wins
+# when these are installed *into* the Isaac 4.5 venv after isaacsim.
+numpy>=1.26,<2.5
+matplotlib>=3.8
+pillow>=10.0
+
+# Basilisk FSW-only (sunSafePoint + mrpFeedback + rwMotorTorque).
+# Skip this line if pip conflicts with Isaac's numpy/protobuf; the in-repo
+# RW PD controller is then used automatically.
+bsk==2.12.2
