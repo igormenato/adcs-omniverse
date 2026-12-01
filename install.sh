@@ -61,7 +61,11 @@ fi
 ensure_uv
 log "uv $(uv --version)"
 
-log "uv sync — Python $(tr -d '[:space:]' < "$ROOT/.python-version") (fallback, testes, record)"
+PYVER="$(tr -d '[:space:]' < "$ROOT/.python-version")"
+log "uv python install ${PYVER} (necessário se python-downloads=manual)"
+uv python install "$PYVER"
+
+log "uv sync — Python ${PYVER} (fallback, testes, record)"
 if ! uv sync; then
   warn "uv sync com bsk falhou — tentando sem Basilisk (PD in-repo)."
   uv sync --no-install-package bsk
