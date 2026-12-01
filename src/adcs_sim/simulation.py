@@ -273,12 +273,14 @@ class AdcsSimulation:
 
         self.tau_mtq = self.mtq.torque(b_b)
         u_apply = np.asarray(self.u_cmd, dtype=float).reshape(3).copy()
-        if self.mtq.dumping and not getattr(self.controller, "owns_mtq", False):
+        if self.mtq.dumping:
+            # Plant-side unwind even when Basilisk owns the dipole: attitude
+            # u would otherwise keep a wheel on the mechanical stop. τ_mtq on
+            # the body cancels the motor torque so |ω| is not slammed.
             frac = self.wheels.frac()
             off = self.vehicle.mtq_dump_off
             for i in range(3):
                 if frac[i] >= off:
-                    # Unwind this wheel against τ_mtq so net body torque ≈ 0 on that axis.
                     u_apply[i] = float(self.tau_mtq[i])
         tau_rw, h_w = self.wheels.apply(u_apply, self.dt)
         self.tau_rw = tau_rw
