@@ -134,15 +134,26 @@ class BasiliskFswController:
             self.mrp.K = self._k_acquire
             self.mrp.P = self._p_acquire
         elif mode is Mode.SUN_HOLD:
-            sun.vehSunPntBdy = np.asarray(sensors.sun_b, dtype=float).reshape(3).tolist()
-            self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
-            self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
+            if not sensors.sun_valid:
+                sun.vehSunPntBdy = self.vehicle.sun_body_cmd.tolist()
+                self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
+                self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
+            else:
+                sun.vehSunPntBdy = np.asarray(sensors.sun_b, dtype=float).reshape(3).tolist()
+                self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
+                self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
             self.mrp.K = self._k_hold
             self.mrp.P = self._p_hold
         elif mode is Mode.SUN_POINT:
-            sun.vehSunPntBdy = np.asarray(sensors.sun_b, dtype=float).reshape(3).tolist()
-            self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
-            self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
+            if not sensors.sun_valid:
+                # CSS dark → zero pointing error, rate-damp like detumble.
+                sun.vehSunPntBdy = self.vehicle.sun_body_cmd.tolist()
+                self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
+                self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
+            else:
+                sun.vehSunPntBdy = np.asarray(sensors.sun_b, dtype=float).reshape(3).tolist()
+                self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
+                self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
             self.mrp.K = self._k_acquire
             self.mrp.P = self._p_acquire
         else:

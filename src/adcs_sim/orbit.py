@@ -15,10 +15,14 @@ def orbit_elements(altitude_m: float = ALTITUDE_M, inclination_deg: float = INCL
     return a, n, inc, period
 
 
-def rv_eci(t: float, altitude_m: float = ALTITUDE_M, inclination_deg: float = INCLINATION_DEG, raan: float = 0.0):
-    """Inertial position/velocity for a circular orbit, argument of latitude = n t."""
+def rv_from_u(
+    u: float,
+    altitude_m: float = ALTITUDE_M,
+    inclination_deg: float = INCLINATION_DEG,
+    raan: float = 0.0,
+):
+    """Inertial position/velocity at argument of latitude `u` (rad)."""
     a, n, inc, _ = orbit_elements(altitude_m, inclination_deg)
-    u = n * t
     cu, su = np.cos(u), np.sin(u)
     ci, si = np.cos(inc), np.sin(inc)
     cr, sr = np.cos(raan), np.sin(raan)
@@ -28,3 +32,15 @@ def rv_eci(t: float, altitude_m: float = ALTITUDE_M, inclination_deg: float = IN
     r1_i = np.array([[1.0, 0.0, 0.0], [0.0, ci, si], [0.0, -si, ci]]).T
     rot = r3_om @ r1_i
     return rot @ r_pqw, rot @ v_pqw
+
+
+def rv_eci(
+    t: float,
+    altitude_m: float = ALTITUDE_M,
+    inclination_deg: float = INCLINATION_DEG,
+    raan: float = 0.0,
+    nu0: float = 0.0,
+):
+    """Circular LEO. Argument of latitude = n t + nu0."""
+    _a, n, _inc, _period = orbit_elements(altitude_m, inclination_deg)
+    return rv_from_u(n * t + nu0, altitude_m, inclination_deg, raan)

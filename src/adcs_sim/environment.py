@@ -1,11 +1,15 @@
-"""Space environment: sun, magnetic dipole, gravity-gradient, residual dipole."""
+"""Space environment: sun, eclipse, magnetic dipole, gravity-gradient, residual dipole."""
 
 from __future__ import annotations
 
 import numpy as np
 
-from adcs_sim.constants import MAG_DIPOLE, MU_EARTH, SUN_ECI0
+from adcs_sim.constants import MAG_DIPOLE, MU_EARTH, R_EARTH, SUN_ECI0
 from adcs_sim.math_so3 import normalize, rotate_n_to_b
+from adcs_sim.orbit import rv_from_u
+
+# Penumbra soft edge in the cylindrical umbra model (meters).
+_ECLIPSE_EDGE_M = 50.0e3
 
 
 def sun_eci(t: float) -> np.ndarray:
@@ -34,3 +38,52 @@ def gravity_gradient_torque(inertia_b: np.ndarray, r_eci: np.ndarray, q: np.ndar
 
 def residual_dipole_torque(m_res_b: np.ndarray, b_b: np.ndarray) -> np.ndarray:
     return np.cross(m_res_b, b_b)
+
+
+def eclipse_fraction(r_eci: np.ndarray, sun_eci: np.ndarray, r_earth: float = R_EARTH) -> float:
+    """Cylindrical umbra/penumbra. 0 = full sun, 1 = umbra.
+
+    Feeds CSS illumination and the viewport dimming. Same geometry as the
+    original visualizer helper.
+    """
+    r = np.asarray(r_eci, dtype=float).reshape(3)
+    s = normalize(np.asarray(sun_eci, dtype=float).reshape(3))
+    along = float(np.dot(r, s))
+    if along >= 0.0:
+        return 0.0
+    perp = r - along * s
+    d = float(np.linalg.norm(perp))
+    if d >= r_earth:
+        return 0.0
+    edge = _ECLIPSE_EDGE_M
+    if d <= r_earth - edge:
+        return 1.0
+    return float(np.clip((r_earth - d) / edge, 0.0, 1.0))
+
+
+def find_anomaly_for_eclipse(
+    sun_eci: np.ndarray,
+    want_umbra: bool,
+    altitude_m: float,
+    inclination_deg: float,
+) -> float:
+    """Argument of latitude (rad) that is umbra or dayside for this sun vector."""
+    sun = normalize(np.asarray(sun_eci, dtype=float).reshape(3))
+    best_u = 0.0
+    best_score = -1.0
+    for i in range(360):
+        u = np.deg2rad(float(i))
+        r, _v = rv_from_u(u, altitude_m, inclination_deg)
+        frac = eclipse_fraction(r, sun)
+        if want_umbra:
+            if frac >= 0.99:
+                return u
+            if frac > best_score:
+                best_u, best_score = u, frac
+        else:
+            dayside = 1.0 - frac
+            if float(np.dot(r, sun)) <= 0.0:
+                dayside *= 0.25
+            if dayside > best_score:
+                best_u, best_score = u, dayside
+    return best_u

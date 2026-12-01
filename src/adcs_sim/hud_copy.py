@@ -52,6 +52,9 @@ FIELD_PT_EN = {
     "level": ("Nível τ", "Torque level"),
     "cam": ("Câmera", "Camera"),
     "pause": ("Pausa", "Pause"),
+    "eclipse": ("Eclipse", "Eclipse"),
+    "css": ("CSS", "CSS"),
+    "lesson": ("Aula", "Lesson"),
 }
 
 TITLE_PT = "ADCS CubeSat 2U"
@@ -69,10 +72,14 @@ BANNER_DUMP_PT = "MTQ DESAT — coils descarregam as rodas no B"
 BANNER_DUMP_EN = "MTQ DESAT — coils dumping wheels into B"
 BANNER_PAUSE_PT = "PAUSADO — física congelada (P continua)"
 BANNER_PAUSE_EN = "PAUSED — physics frozen (P resumes)"
+BANNER_ECLIPSE_PT = "ECLIPSE — CSS apagados; FSW segura a taxa"
+BANNER_ECLIPSE_EN = "ECLIPSE — CSS dark; FSW holds rate"
 
 KEYS_HELP = [
     ("D S H R N A", "modos · modes"),
-    ("1–6  T", "distúrbio · disturbance"),
+    ("1–6  T  drag", "distúrbio · disturbance"),
+    ("E", "eclipse"),
+    ("L", "aula · lesson"),
     ("[ ]", "nível τ · torque level"),
     ("I", "ruído · sensor noise"),
     ("C  7–0", "câmera · camera"),
@@ -99,6 +106,11 @@ def field_label(key: str) -> str:
     if pt == en:
         return pt
     return f"{pt} · {en}"
+
+
+def field_pt(key: str) -> str:
+    """Portuguese-only label for compact projector HUD rows."""
+    return FIELD_PT_EN[key][0]
 
 
 def camera_badge(preset: str) -> str:
