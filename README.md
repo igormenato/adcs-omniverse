@@ -11,7 +11,7 @@ Cena 3D no **NVIDIA Isaac Sim 4.5** (viewport RTX). Sem GPU, o mesmo controlador
 | Item | Escolha |
 |---|---|
 | Órbita | Circular LEO 500 km, *i* = 51,6° |
-| Atuadores | 3 RWs + **MTQ dump** (`m = k h×B / \|B\|²`, τ = m×B). Coils/callouts no HUD. Sol visível (disco + bloom + sombra) |
+| Atuadores | 3 RWs + **MTQ dump** (`m = k h×B / \|B\|²`, τ = m×B). Coils no satélite. Sol visível (disco + bloom + sombra) |
 | Sensores | Gyro/IMU, magnetômetro, CSS 6 faces, GPS |
 | FSW | **Basilisk** `sunSafePoint` + `mrpFeedback` + `rwMotorTorque` (`bsk==2.12.2` via `uv sync`, ou pip no Python do Isaac) |
 | Fallback FSW | PD in-repo (~80 linhas) se o `bsk` brigar com o numpy/protobuf do Isaac |

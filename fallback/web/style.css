@@ -552,55 +552,6 @@ body.adcs-swag.fx-mtq #banner {
   animation: swaggerShift 2.8s ease-in-out infinite;
   vertical-align: middle;
 }
-.callout-layer {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-}
-.callout {
-  padding: 5px 9px;
-  border-radius: 8px;
-  font-family: var(--sans);
-  font-size: 11px;
-  line-height: 1.3;
-  white-space: nowrap;
-  background: rgba(4, 6, 14, 0.88);
-  border: 1px solid rgba(125, 249, 255, 0.35);
-  box-shadow: 0 0 14px rgba(0, 0, 0, 0.45);
-  transform: translate(-50%, -120%);
-}
-.callout-hero {
-  padding: 8px 14px;
-  font-size: 14px;
-  border-width: 2px;
-  border-color: #fff;
-  background: rgba(0, 0, 0, 0.92);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15), 0 8px 24px rgba(0, 0, 0, 0.65);
-  transform: translate(-50%, -135%);
-}
-.callout strong {
-  display: block;
-  letter-spacing: 0.1em;
-  font-size: inherit;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #fff;
-  text-shadow: 0 0 8px rgba(125, 249, 255, 0.55);
-}
-.callout-hero strong {
-  font-size: 16px;
-  letter-spacing: 0.12em;
-}
-.callout span {
-  color: #c8d8f0;
-  font-size: 11px;
-  font-family: var(--mono);
-}
-.callout-hero span {
-  font-size: 12px;
-  color: #e8f1ff;
-}
 body.adcs-swag .bar i {
   background: linear-gradient(90deg, #ff6bcb, #7df9ff, #80ed99);
   background-size: 200% 100%;

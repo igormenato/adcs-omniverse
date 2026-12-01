@@ -1,22 +1,4 @@
 import * as THREE from "three";
-import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
-
-const CALLOUT_SPECS = [
-  { id: "imu", pt: "IMU", en: "6DOF gyro · accel", pos: [0.12, 0.08, 0.04], hero: true },
-  { id: "rwx", pt: "RW X", en: "Reaction wheel", pos: [0.14, 0, 0.02], hero: true },
-  { id: "rwy", pt: "RW Y", en: "Reaction wheel", pos: [0, 0.14, 0.02], hero: true },
-  { id: "rwz", pt: "RW Z", en: "Reaction wheel", pos: [0.02, 0.08, 0.12], hero: true },
-  { id: "mtq", pt: "MTQ", en: "Magnetorquer ×3 (visual)", pos: [-0.14, 0.1, 0.06], hero: true },
-  { id: "sun", pt: "CSS", en: "Sun sensors +Z", pos: [0, 0.06, 0.16], hero: false },
-  { id: "gps", pt: "GPS", en: "GNSS patch", pos: [0, -0.12, -0.14], hero: false },
-];
-
-function labelEl(pt, en, hero) {
-  const d = document.createElement("div");
-  d.className = hero ? "callout callout-hero" : "callout";
-  d.innerHTML = `<strong>${pt}</strong><span>${en}</span>`;
-  return d;
-}
 
 function coilRod(material) {
   const g = new THREE.Group();
@@ -61,22 +43,8 @@ const RW_ACCENTS = [
   new THREE.Vector3(0, 0, 0.04),
 ];
 
-export function createVisualFx({ viewport, scene, camera, sat, earth }) {
+export function createVisualFx({ scene, camera, sat, earth }) {
   document.body.classList.add("adcs-swag");
-
-  const labelRenderer = new CSS2DRenderer();
-  labelRenderer.setSize(innerWidth, innerHeight);
-  labelRenderer.domElement.className = "callout-layer";
-  viewport.appendChild(labelRenderer.domElement);
-
-  const callouts = new THREE.Group();
-  callouts.renderOrder = 10;
-  sat.add(callouts);
-  for (const spec of CALLOUT_SPECS) {
-    const obj = new CSS2DObject(labelEl(spec.pt, spec.en, spec.hero));
-    obj.position.set(...spec.pos);
-    callouts.add(obj);
-  }
 
   const mtqMat = new THREE.MeshStandardMaterial({
     color: 0xc77dff,
@@ -146,10 +114,6 @@ export function createVisualFx({ viewport, scene, camera, sat, earth }) {
   let camBase = null;
   let flightMesh = null;
 
-  function onResize(w, h) {
-    labelRenderer.setSize(w, h);
-  }
-
   function onFlightMesh(root) {
     flightMesh = root;
     root.traverse((o) => {
@@ -207,9 +171,10 @@ export function createVisualFx({ viewport, scene, camera, sat, earth }) {
     document.body.classList.toggle("fx-mesh", !!flightMesh);
   }
 
-  function render() {
-    labelRenderer.render(scene, camera);
-  }
+  // Callout CSS2D layer is gone; keep the hooks so app.js camera/drag can change independently.
+  function onResize() {}
+
+  function render() {}
 
   return { onResize, update, render, onFlightMesh, mtqRoot, accentRoot };
 }
