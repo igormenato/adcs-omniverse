@@ -13,7 +13,7 @@ Cena 3D no **NVIDIA Isaac Sim 4.5** (viewport RTX). Sem GPU, o mesmo controlador
 | Órbita | Circular LEO 500 km, *i* = 51,6° |
 | Atuadores | 3 RWs no corpo (sem magnetorquer) |
 | Sensores | Gyro/IMU, magnetômetro, CSS 6 faces, GPS |
-| FSW | **Basilisk** `sunSafePoint` + `mrpFeedback` + `rwMotorTorque` (`pip install bsk`) |
+| FSW | **Basilisk** `sunSafePoint` + `mrpFeedback` + `rwMotorTorque` (`bsk==2.12.2` via `uv sync`, ou pip no Python do Isaac) |
 | Fallback FSW | PD in-repo (~80 linhas) se o `bsk` brigar com o numpy/protobuf do Isaac |
 | Dinâmica | 6DOF rígido + Kepler; **não** usa dinâmica de spacecraft do Basilisk |
 
@@ -24,11 +24,11 @@ Ubuntu limpo + driver NVIDIA + GPU. Isaac **não** precisa vir pré-instalado.
 ```bash
 git clone https://github.com/igormenato/adcs-omniverse.git
 cd adcs-omniverse
-./install.sh          # Python 3.10 + Isaac Sim 4.5.0 + bsk 2.12.2
+./install.sh          # uv sync + Isaac Sim 4.5.0 (Python 3.10 próprio) + bsk 2.12.2
 ./run_demo.sh         # abre o viewport; detumble 30 s → Sol; teclas 1–6 e T
 ```
 
-Versões pinadas: **Isaac Sim 4.5.0** (Python **3.10**), **bsk==2.12.2**. EULA: o script exporta `OMNI_KIT_ACCEPT_EULA=YES`.
+Versões pinadas: **Python 3.10** (`.python-version` + `uv.lock`), **Isaac Sim 4.5.0** (CPython 3.10 **dele**, em `.venv-isaac`), **bsk==2.12.2**. EULA: o script exporta `OMNI_KIT_ACCEPT_EULA=YES`.
 
 GPU na nuvem **sem** desktop:
 
@@ -50,9 +50,9 @@ Sem NVIDIA / para ensaiar o HUD agora:
 | Driver | NVIDIA recente (produção, com OpenGL/Vulkan) | — |
 | RAM | **~32 GB** recomendado | 4 GB chega |
 | Disco | SSD, **~40 GB** livres (wheels + shader cache) | < 1 GB |
-| CPU / OS | x86_64, Ubuntu 22.04+ (GLIBC ≥ 2.35) | qualquer Python 3.10–3.12 |
+| CPU / OS | x86_64, Ubuntu 22.04+ (GLIBC ≥ 2.35) | `uv` + Python **3.10** (`.python-version`) |
 
-Isaac Sim **4.x exige Python 3.10** (3.11 é Isaac 5.x). O `install.sh` cria `.venv-isaac` só com 3.10.
+Isaac Sim **4.x exige Python 3.10** (3.11 é Isaac 5.x). Esse Python é o do Isaac (`.venv-isaac`, pip `isaacsim`). O `uv` gerencia **outro** ambiente — fallback, testes e `record` — pinado em `.python-version` / `uv.lock`. Não misture `uv run` com o viewport.
 
 ## O que a demo faz
 
@@ -92,7 +92,7 @@ sensores ruidosos  →  FSW (Basilisk ou PD)  →  u das 3 RWs
      Isaac USD  /  WebGL  (só visualização + teclado)
 ```
 
-Basilisk **não** roda `spacecraft` / MuJoCo ao lado do Isaac. Se `pip install bsk` quebrar o Python do Isaac:
+Basilisk **não** roda `spacecraft` / MuJoCo ao lado do Isaac. Se `bsk` quebrar o Python do Isaac:
 
 ```bash
 ./run_demo.sh --engine pd
@@ -105,7 +105,7 @@ Basilisk **não** roda `spacecraft` / MuJoCo ao lado do Isaac. Se `pip install b
 | `OMNI_KIT_ACCEPT_EULA` | `YES` | aceita EULA do Kit sem wizard |
 | `NVIDIA_DRIVER_CAPABILITIES` | `all` | graphics + compute + utility no container/nuvem |
 | `DISPLAY` | — | viewport local/VNC (`:0` ou `:1`) |
-| `ISAAC_VENV` | `.venv-isaac` | Python 3.10 do `install.sh` |
+| `ISAAC_VENV` | `.venv-isaac` | CPython 3.10 **do Isaac** (pip `isaacsim`; não é o `.venv` do uv) |
 | `__EGL_VENDOR_LIBRARY_FILENAMES` | ICD NVIDIA se existir | evita Mesa/llvmpipe na nuvem |
 | `ISAAC_SIM_VERSION` | `4.5.0` | override do `install.sh` |
 
@@ -116,10 +116,10 @@ Basilisk **não** roda `spacecraft` / MuJoCo ao lado do Isaac. Se `pip install b
 - **EGL/Vulkan:** se a viewport abre preta, `nvidia-smi` tem que listar a GPU e o ICD deve ser NVIDIA, não Mesa.
 - **Docker:** precisa `--gpus all` e `-e NVIDIA_DRIVER_CAPABILITIES=all`. Ver `Dockerfile` (imagem `nvcr.io/nvidia/isaac-sim:4.5.0`).
 - **Primeira subida:** shader cache, 5–15 min. Disco SSD ajuda.
-- **Python:** não use o 3.12 do sistema para Isaac 4.x.
+- **Python:** não use o 3.12 do sistema nem o `.venv` do uv para Isaac 4.x. Viewport = `.venv-isaac/bin/python`. Fallback/testes = `uv run`.
 - **RunPod/Vast:** escolha um template Ubuntu 22.04 + driver, não um container CUDA-only sem OpenGL, **ou** use `--livestream`.
 
-### Docker (alternativa ao pip)
+### Docker (alternativa ao `install.sh`; Python do Isaac, não uv)
 
 ```bash
 xhost +local:root
@@ -132,11 +132,13 @@ docker run --gpus all --rm \
 
 ## Fallback (esta VM / notebook / ensaio)
 
+Repo Python via **uv** (não pip/venv). Isaac não entra neste caminho. Sem uv: `curl -LsSf https://astral.sh/uv/install.sh | sh` (ou `./install.sh`).
+
 ```bash
-python3 -m pip install -r requirements.txt   # inclui bsk==2.12.2
-./run_fallback.sh
+uv sync                       # cria .venv a partir de uv.lock / .python-version
+./run_fallback.sh             # uv run python fallback/serve.py
 # outro terminal:
-python3 fallback/record_demo.py              # JSON + gráficos em output/
+uv run python fallback/record_demo.py   # JSON + gráficos em output/
 ```
 
 Telemetria: `output/telemetry_overview.png`. Replay gravado aplica tumble em **t ≈ 48 s**.
@@ -159,6 +161,7 @@ O fallback WebGL carrega glTF/GLB/OBJ/FBX. USD fica no Isaac; para o HUD no brow
 ## Layout
 
 ```
+.python-version  pyproject.toml  uv.lock
 install.sh  run_demo.sh  run_fallback.sh
 isaac/run_adcs_demo.py     # entry Isaac 4.x (SimulationApp primeiro)
 src/adcs_sim/              # 6DOF, sensores, RWs, FSW factory
@@ -173,6 +176,8 @@ assets/CUBESAT.md          # como substituir o placeholder
 ## Testes rápidos
 
 ```bash
-PYTHONPATH=src python3 tests/test_controller.py
-PYTHONPATH=src python3 tests/test_dynamics.py
+uv sync
+uv run python tests/test_controller.py
+uv run python tests/test_dynamics.py
+uv run python tests/test_mesh.py
 ```

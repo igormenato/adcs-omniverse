@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Launch the Isaac Sim ADCS viewport demo (happy path on a rented RTX box).
+# Uses Isaac's own Python in .venv-isaac (pip isaacsim). Not `uv run`.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
