@@ -16,6 +16,7 @@ class RwPdController:
     """3-axis reaction-wheel PD. Returns motor torques u (N·m) on the wheels."""
 
     name = "pd"
+    owns_mtq = False
 
     def __init__(self, vehicle: CubeSat2U):
         self.vehicle = vehicle

@@ -98,6 +98,7 @@ def apply_input(sim: Any, data: dict) -> CommandResult:
         out.note = "pulse"
         return out
     if kind == "drag":
+        # UI: Shift+left-drag (bare left-drag orbits the camera).
         pressed = bool(data.get("pressed", True))
         if not pressed:
             sim.user.clear_drag()

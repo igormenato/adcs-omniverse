@@ -77,12 +77,13 @@ BANNER_ECLIPSE_EN = "ECLIPSE — CSS dark; FSW holds rate"
 
 KEYS_HELP = [
     ("D S H R N A", "modos · modes"),
-    ("1–6  T  drag", "distúrbio · disturbance"),
+    ("1–6  T", "distúrbio · disturbance"),
+    ("Shift-arraste", "torque ponteiro · pointer torque"),
     ("E", "eclipse"),
     ("L", "aula · lesson"),
     ("[ ]", "nível τ · torque level"),
     ("I", "ruído · sensor noise"),
-    ("C  7–0", "câmera · camera"),
+    ("C  7–0  arraste", "câmera · camera"),
     ("P", "pausa · pause"),
     ("W", "reset RW (demo)"),
     ("Esc / X", "reset sim"),

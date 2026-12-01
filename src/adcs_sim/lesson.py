@@ -49,8 +49,8 @@ BEATS: tuple[Beat, ...] = (
     Beat(
         55.0,
         80.0,
-        "Clique e arraste o CubeSat. A seta laranja é o seu torque — o ADCS rejeita.",
-        "Click and drag the CubeSat. Orange arrow is your torque — ADCS rejects it.",
+        "Segure 1–6 ou T. A seta laranja é o torque — o ADCS rejeita. Shift-arraste também.",
+        "Hold 1–6 or T. Orange arrow is your torque — ADCS rejects it. Shift-drag works too.",
     ),
     Beat(
         80.0,

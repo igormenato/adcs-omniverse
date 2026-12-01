@@ -1,4 +1,4 @@
-"""FSW factory: Basilisk sunSafePoint+mrpFeedback+rwMotorTorque, else in-repo PD."""
+"""FSW factory: Basilisk cssWlsEst+sunSafePoint+mrpFeedback+MTQ dump, else in-repo PD."""
 
 from __future__ import annotations
 
@@ -40,7 +40,10 @@ def try_basilisk(vehicle: CubeSat2U, dt_s: float) -> Controller | None:
         import Basilisk  # optional runtime probe; numpy/protobuf may clash with Isaac
 
         ctrl = BasiliskFswController(vehicle, dt_s=dt_s)
-        log.info("FSW engine: Basilisk %s (sunSafePoint + mrpFeedback + rwMotorTorque)", getattr(Basilisk, "__version__", "ok"))
+        log.info(
+            "FSW engine: Basilisk %s (cssWlsEst + sunSafePoint + mrpFeedback + MTQ dump)",
+            getattr(Basilisk, "__version__", "ok"),
+        )
         return ctrl
     except Exception as exc:
         log.warning("Basilisk FSW unavailable (%s); using in-repo RW PD.", exc)
@@ -65,5 +68,5 @@ def make_controller(vehicle: CubeSat2U, engine: str = "auto", dt_s: float = 0.1)
 def engine_banner(ctrl: Any) -> str:
     name = getattr(ctrl, "name", type(ctrl).__name__)
     if name == "bsk":
-        return "Basilisk FSW  sunSafePoint + mrpFeedback + rwMotorTorque"
+        return "Basilisk FSW  cssWlsEst + sunSafePoint MRP + MTQ dump"
     return "PD local  detumble + apontamento solar (RW)"

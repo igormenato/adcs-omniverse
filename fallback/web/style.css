@@ -441,6 +441,7 @@ body.is-eclipse #hud {
 }
 body.is-drag #viewport canvas { cursor: grabbing; }
 body.is-grab #viewport canvas { cursor: grab; }
+body.is-torque #viewport canvas { cursor: move; }
 #keys {
   margin: 0;
   font-family: var(--mono);
