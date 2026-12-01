@@ -101,6 +101,11 @@ def field_label(key: str) -> str:
     return f"{pt} · {en}"
 
 
+def field_pt(key: str) -> str:
+    """Portuguese-only label for compact projector HUD rows."""
+    return FIELD_PT_EN[key][0]
+
+
 def camera_badge(preset: str) -> str:
     pt, en = CAMERA_PT_EN.get(preset, (preset, preset))
     return f"{pt} · {en}"

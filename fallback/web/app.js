@@ -519,10 +519,13 @@ function applyState(s) {
   el("t").textContent = `${s.t.toFixed(1)} s`;
   el("engine").textContent = s.engine_label || s.engine;
   el("omega").textContent = `${fmt(s.omega_dps)} °/s`;
-  el("wnorm").textContent = `${s.omega_norm_dps.toFixed(1)} °/s`;
+  el("wnorm").textContent = s.omega_norm_dps.toFixed(1);
   el("wcmd").textContent = `${fmt(s.omega_cmd_dps || [0, 0, 0])} °/s`;
-  el("sun").textContent = `${s.sun_err_deg.toFixed(1)} °`;
+  el("sun").textContent = s.sun_err_deg.toFixed(1);
   el("nadir").textContent = `${(s.nadir_err_deg || 0).toFixed(1)} °`;
+  document.body.classList.toggle("is-hit", !!s.user_active);
+  document.body.classList.toggle("is-sat", !!s.rw_any_sat);
+  document.body.classList.toggle("is-paused", !!s.paused);
   el("tau").textContent = `${fmt((s.tau_user || [0, 0, 0]).map((x) => x * 1e3))} mN·m`;
   el("held").textContent = (s.held_axes && s.held_axes.length) ? s.held_axes.join("  ") : "—";
   if (el("mtq")) {
