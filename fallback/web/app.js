@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 const EARTH_R = 16;
 const EARTH_D = 20.5;
@@ -14,6 +16,17 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 viewport.appendChild(renderer.domElement);
+
+const ktx2Loader = new KTX2Loader()
+  .setTranscoderPath("https://unpkg.com/three@0.160.0/examples/jsm/libs/basis/")
+  .detectSupport(renderer);
+
+function gltfLoader() {
+  const loader = new GLTFLoader();
+  loader.setKTX2Loader(ktx2Loader);
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return loader;
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x02040a);
@@ -135,7 +148,7 @@ async function tryLoadFlightMesh() {
     sat.add(root);
   };
   const onErr = (e) => console.warn("mesh", e);
-  if (ext === ".glb" || ext === ".gltf") new GLTFLoader().load(info.url, (g) => onOk(g.scene), undefined, onErr);
+  if (ext === ".glb" || ext === ".gltf") gltfLoader().load(info.url, (g) => onOk(g.scene), undefined, onErr);
   else if (ext === ".obj") new OBJLoader().load(info.url, onOk, undefined, onErr);
   else if (ext === ".fbx") new FBXLoader().load(info.url, onOk, undefined, onErr);
 }

@@ -143,7 +143,7 @@ Telemetria: `output/telemetry_overview.png`. Replay gravado aplica tumble em **t
 
 ## Modelo 3D do satélite (drop-in)
 
-O corpo padrão é um **2U identificável** (caixa 10×10×20 cm, painéis, face solar dourada). Se você tem o CAD real, copie para `assets/cubesat.*` — **não precisa mudar código**.
+O corpo padrão é o CAD SolidWorks empacotado em [`assets/cubesat.glb`](assets/cubesat.glb) (**659 KiB**, era 20,8 MiB). Se você tiver outro modelo, copie para `assets/cubesat.*` — **não precisa mudar código**. Ver tamanhos e o `gltfpack` em [`assets/CUBESAT.md`](assets/CUBESAT.md).
 
 Ordem de preferência:
 

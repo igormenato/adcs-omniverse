@@ -15,8 +15,10 @@ from adcs_sim.mesh import find_cubesat_mesh, scale_to_2u, unit_scale_from_longes
 
 def test_priority_prefers_usd(tmp_path: Path | None = None):
     folder = ROOT / "assets"
-    # No real mesh shipped — discovery must not crash.
-    assert find_cubesat_mesh(ROOT) is None or find_cubesat_mesh(ROOT).stem.lower() == "cubesat"
+    found = find_cubesat_mesh(ROOT)
+    assert found is not None and found.stem.lower() == "cubesat"
+    assert found.name == "cubesat.glb"
+    assert 10_000 < found.stat().st_size < 2_000_000
     assert folder.is_dir()
 
 
