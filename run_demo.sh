@@ -29,6 +29,6 @@ if [[ -f /usr/share/glvnd/egl_vendor.d/10_nvidia.json ]]; then
   export __EGL_VENDOR_LIBRARY_FILENAMES="${__EGL_VENDOR_LIBRARY_FILENAMES:-/usr/share/glvnd/egl_vendor.d/10_nvidia.json}"
 fi
 
-echo "[run_demo] teclas: 1/2/3 τ+   4/5/6 τ−   T tumble aleatório"
-echo "[run_demo] sequência: ~30 s detumble → apontamento solar"
+echo "[run_demo] teclas: D S H R N A modos · 1–6 T distúrbio · I ruído · C 7–0 câmera · P pausa"
+echo "[run_demo] sequência auto: ~30 s detumble → apontamento solar (A retoma)"
 exec "$VENV/bin/python" "$ROOT/isaac/run_adcs_demo.py" "$@"

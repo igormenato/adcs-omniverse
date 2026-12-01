@@ -4,6 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ADCS CubeSat 2U · LEO 500 km</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
   {
@@ -16,49 +19,120 @@
 </head>
 <body>
   <div id="viewport"></div>
+
   <header id="topbar">
-    <div>
+    <div class="brand">
       <div class="kicker">NVIDIA Isaac Sim · fallback WebGL</div>
       <h1>ADCS CubeSat 2U</h1>
+      <div class="sub">2U CubeSat ADCS · LEO 500 km</div>
     </div>
-    <div id="mode" class="mode detumble">DETUMBLING</div>
+    <div class="badges">
+      <div id="mode" class="mode detumble">DETUMBLING · Detumble</div>
+      <div id="src" class="src">AUTO · Auto sequence</div>
+      <div id="pauseBadge" class="src hidden">PAUSA · Pause</div>
+    </div>
   </header>
+
   <aside id="hud">
-    <dl>
-      <dt>t</dt><dd id="t">0.0 s</dd>
-      <dt>FSW</dt><dd id="engine">—</dd>
-      <dt>ω</dt><dd id="omega">[0 0 0] °/s</dd>
-      <dt>|ω|</dt><dd id="wnorm">0 °/s</dd>
-      <dt>Rodas</dt><dd id="rpm">[0 0 0] RPM</dd>
-      <dt>Erro solar</dt><dd id="sun">—</dd>
-      <dt>τ usuário</dt><dd id="tau">[0 0 0] mN·m</dd>
-    </dl>
+    <section>
+      <h2>Telemetria · Telemetry</h2>
+      <dl>
+        <div><dt>Tempo · Time</dt><dd id="t">0.0 s</dd></div>
+        <div><dt>FSW</dt><dd id="engine">—</dd></div>
+        <div><dt>ω corpo · Body rate</dt><dd id="omega">[+0.0 +0.0 +0.0] °/s</dd></div>
+        <div><dt>|ω|</dt><dd id="wnorm">0.0 °/s</dd></div>
+        <div><dt>ω cmd</dt><dd id="wcmd">[+0.0 +0.0 +0.0] °/s</dd></div>
+        <div><dt>Erro solar · Sun err</dt><dd id="sun">—</dd></div>
+        <div><dt>Erro nadir · Nadir err</dt><dd id="nadir">—</dd></div>
+      </dl>
+    </section>
+    <section>
+      <h2>Rodas · Wheels <span id="satTag" class="pill">OK</span></h2>
+      <div class="gauges" id="gauges">
+        <div class="g" data-ax="x"><span class="ax">X</span><div class="bar"><i id="barx"></i></div><span id="rpmx">0</span></div>
+        <div class="g" data-ax="y"><span class="ax">Y</span><div class="bar"><i id="bary"></i></div><span id="rpmy">0</span></div>
+        <div class="g" data-ax="z"><span class="ax">Z</span><div class="bar"><i id="barz"></i></div><span id="rpmz">0</span></div>
+      </div>
+      <p class="note">limite · limit  ±6000 RPM · u<sub>max</sub> 3 mN·m</p>
+    </section>
+    <section>
+      <h2>Distúrbio · Disturbance</h2>
+      <dl>
+        <div><dt>τ usuário · User τ</dt><dd id="tau">[+0.0 +0.0 +0.0] mN·m</dd></div>
+        <div><dt>Eixos · Axes</dt><dd id="held">—</dd></div>
+        <div><dt>Nível · Level</dt><dd id="level">Médio · Medium</dd></div>
+        <div><dt>Ruído · Noise</dt><dd id="noise">ON</dd></div>
+        <div><dt>Câmera · Camera</dt><dd id="cam">Perseguição · Chase</dd></div>
+      </dl>
+    </section>
     <div class="legend">
-      <span class="dot rgbx"></span> eixo X
+      <span class="dot rgbx"></span> X
       <span class="dot rgby"></span> Y
-      <span class="dot rgbz"></span> Z<br />
-      <span class="dot sun"></span> Sol
+      <span class="dot rgbz"></span> Z
+      <span class="dot sun"></span> Sol · Sun
       <span class="dot mag"></span> B
       <span class="dot omg"></span> ω
-      <span class="dot usr"></span> τ distúrbio
+      <span class="dot usr"></span> τ
     </div>
   </aside>
+
   <section id="controls">
-    <div class="label">Distúrbio interativo — segure o eixo, o ADCS rejeita</div>
-    <div class="row">
-      <button data-axis="0" data-sign="1">1 · +X</button>
-      <button data-axis="1" data-sign="1">2 · +Y</button>
-      <button data-axis="2" data-sign="1">3 · +Z</button>
+    <div class="block">
+      <div class="label">Modos · Modes</div>
+      <div class="row modes">
+        <button data-mode="DETUMBLE" title="D">D · Detumble</button>
+        <button data-mode="SUN_POINT" title="S">S · Sun-point</button>
+        <button data-mode="SUN_HOLD" title="H">H · Hold solar</button>
+        <button data-mode="RATE_HOLD" title="R">R · Rate hold</button>
+        <button data-mode="NADIR" title="N">N · Nadir lite</button>
+        <button data-auto title="A">A · Auto</button>
+      </div>
     </div>
-    <div class="row">
-      <button data-axis="0" data-sign="-1">4 · −X</button>
-      <button data-axis="1" data-sign="-1">5 · −Y</button>
-      <button data-axis="2" data-sign="-1">6 · −Z</button>
+    <div class="block">
+      <div class="label">Câmera · Camera</div>
+      <div class="row cams">
+        <button data-cam="chase" title="7">7 · Chase</button>
+        <button data-cam="profile" title="8">8 · Perfil</button>
+        <button data-cam="limb" title="9">9 · Limbo</button>
+        <button data-cam="sun">Sol · Sun</button>
+        <button data-cam="wide" title="0">0 · Wide</button>
+      </div>
     </div>
-    <button id="tumble" class="tumble">T · tumble aleatório</button>
-    <p class="hint">Teclado: 1–6 e T. Sequência automática: 30 s detumble → apontamento solar (+Z ao Sol).</p>
+    <div class="block">
+      <div class="label warn">Distúrbio · Disturbance — segure o eixo, o ADCS rejeita</div>
+      <div class="row">
+        <button data-axis="0" data-sign="1">1 · +X</button>
+        <button data-axis="1" data-sign="1">2 · +Y</button>
+        <button data-axis="2" data-sign="1">3 · +Z</button>
+      </div>
+      <div class="row">
+        <button data-axis="0" data-sign="-1">4 · −X</button>
+        <button data-axis="1" data-sign="-1">5 · −Y</button>
+        <button data-axis="2" data-sign="-1">6 · −Z</button>
+      </div>
+      <button id="tumble" class="tumble">T · tumble aleatório · random</button>
+      <button id="pulse">Pulso +Y · Pulse +Y</button>
+      <div class="row levels">
+        <button data-level="light">Leve · Light</button>
+        <button data-level="med" class="on">Médio · Med</button>
+        <button data-level="hard">Forte · Hard</button>
+      </div>
+    </div>
+    <div class="row toggles">
+      <button id="noiseBtn">I · Ruído · Noise</button>
+      <button id="pauseBtn">P · Pausa · Pause</button>
+      <button id="rwBtn">W · Reset RW</button>
+    </div>
+    <button id="resetBtn">Esc · Reset sim</button>
   </section>
-  <div id="banner" class="ok">LEO ~500 km · 3 rodas de reação · sem magnetorquers</div>
+
+  <div id="banner" class="ok">
+    <span id="bannerPt">LEO ~500 km · 3 rodas de reação · sem magnetorquers</span>
+    <span class="en" id="bannerEn">LEO ~500 km · 3 reaction wheels · no magnetorquers</span>
+  </div>
+  <footer id="keys">
+    D S H R N A modos · 1–6 T distúrbio · [ ] nível τ · I ruído · C 7–0 câmera · P pausa · W reset RW · Esc reset sim
+  </footer>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

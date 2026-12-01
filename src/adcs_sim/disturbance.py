@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from adcs_sim.constants import TUMBLE_IMPULSE_DPS, USER_TORQUE_NM
+from adcs_sim.constants import TORQUE_LEVELS, TUMBLE_IMPULSE_DPS, USER_TORQUE_NM
 from adcs_sim.math_so3 import normalize
 
 
@@ -15,14 +15,27 @@ from adcs_sim.math_so3 import normalize
 KEY_PLUS = {"1": 0, "2": 1, "3": 2}
 KEY_MINUS = {"4": 0, "5": 1, "6": 2}
 
+_PULSE_STEPS = 40  # ~0.4 s at 100 Hz
+
 
 @dataclass
 class UserDisturbance:
     torque_nm: float = USER_TORQUE_NM
     tumble_dps: float = TUMBLE_IMPULSE_DPS
+    level: str = "med"
     held: np.ndarray = field(default_factory=lambda: np.zeros(3))
     impulse_omega: np.ndarray = field(default_factory=lambda: np.zeros(3))
     last_tau: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    _pulse_left: int = 0
+    _pulse_axis: int = 1
+    _pulse_sign: float = 1.0
+
+    def set_level(self, name: str) -> None:
+        key = (name or "med").lower()
+        if key not in TORQUE_LEVELS:
+            key = "med"
+        self.level = key
+        self.torque_nm = float(TORQUE_LEVELS[key])
 
     def set_held_axis(self, axis: int, sign: float) -> None:
         if 0 <= axis <= 2:
@@ -34,6 +47,11 @@ class UserDisturbance:
             self.held[KEY_PLUS[k]] = 1.0 if pressed else 0.0
         elif k in KEY_MINUS:
             self.held[KEY_MINUS[k]] = -1.0 if pressed else 0.0
+
+    def pulse_axis(self, axis: int = 1, sign: float = 1.0, steps: int = _PULSE_STEPS) -> None:
+        self._pulse_axis = int(np.clip(axis, 0, 2))
+        self._pulse_sign = 1.0 if sign >= 0.0 else -1.0
+        self._pulse_left = max(1, int(steps))
 
     def request_tumble(self, rng: np.random.Generator) -> None:
         vec = rng.normal(0.0, 1.0, size=3)
@@ -48,9 +66,32 @@ class UserDisturbance:
         return dw
 
     def torque_body(self) -> np.ndarray:
-        tau = self.held * self.torque_nm
+        held = self.held.copy()
+        if self._pulse_left > 0:
+            held[self._pulse_axis] = self._pulse_sign
+            self._pulse_left -= 1
+        tau = held * self.torque_nm
         self.last_tau = tau.copy()
         return tau
 
     def active(self) -> bool:
-        return bool(np.linalg.norm(self.last_tau) > 1e-9 or np.linalg.norm(self.held) > 0.0)
+        return bool(
+            np.linalg.norm(self.last_tau) > 1e-9
+            or np.linalg.norm(self.held) > 0.0
+            or self._pulse_left > 0
+        )
+
+    def held_axes(self) -> list[str]:
+        names = []
+        labels = ("+X", "+Y", "+Z")
+        neg = ("−X", "−Y", "−Z")
+        for i, v in enumerate(self.held):
+            if v > 0.5:
+                names.append(labels[i])
+            elif v < -0.5:
+                names.append(neg[i])
+        if self._pulse_left > 0:
+            tag = labels[self._pulse_axis] if self._pulse_sign > 0 else neg[self._pulse_axis]
+            if tag not in names:
+                names.append(tag)
+        return names

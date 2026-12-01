@@ -7,8 +7,9 @@ import logging
 import numpy as np
 
 from adcs_sim.actuators import ReactionWheels
-from adcs_sim.constants import CubeSat2U, DemoConfig, Mode
-from adcs_sim.controller import engine_banner, make_controller
+from adcs_sim.camera import DEFAULT_PRESET, preset_by_id
+from adcs_sim.constants import CubeSat2U, DemoConfig, Mode, ModeSource, TORQUE_LEVEL_ORDER
+from adcs_sim.controller import ControlRef, engine_banner, make_controller
 from adcs_sim.disturbance import UserDisturbance
 from adcs_sim.dynamics import attitude_step
 from adcs_sim.environment import (
@@ -55,12 +56,71 @@ class AdcsSimulation:
         self.u_cmd = np.zeros(3)
         self.tau_rw = np.zeros(3)
         self.mode = Mode.DETUMBLE
+        self.mode_source = ModeSource.AUTO if self.config.auto_modes else ModeSource.MANUAL
+        self.mode_manual = Mode.DETUMBLE
+        self.omega_hold = np.zeros(3)
+        self.paused = False
+        self.camera_preset = DEFAULT_PRESET
         self.last_sensors = None
 
     def current_mode(self) -> Mode:
+        if self.mode_source is ModeSource.MANUAL:
+            return self.mode_manual
         return Mode.DETUMBLE if self.t < self.config.detumble_s else Mode.SUN_POINT
 
+    def set_mode(self, mode: Mode) -> None:
+        self.mode_source = ModeSource.MANUAL
+        self.mode_manual = mode
+        if mode is Mode.RATE_HOLD:
+            self.omega_hold = np.asarray(self.omega, dtype=float).reshape(3).copy()
+        self.mode = mode
+        log.info("mode MANUAL %s", mode.value)
+
+    def set_auto(self) -> None:
+        self.mode_source = ModeSource.AUTO
+        self.mode = self.current_mode()
+        log.info("mode AUTO (t=%.1f → %s)", self.t, self.mode.value)
+
+    def set_sensor_noise(self, enabled: bool) -> None:
+        self.sensors.set_enabled(enabled)
+
+    def toggle_sensor_noise(self) -> None:
+        self.set_sensor_noise(not self.sensors.enabled)
+
+    def toggle_pause(self) -> None:
+        self.paused = not self.paused
+
+    def reset_wheels(self) -> None:
+        self.wheels.reset()
+        self.u_cmd[:] = 0.0
+
+    def reset_demo(self) -> None:
+        """Class-demo full reset after a runaway tumble (not a flight command)."""
+        self.t = 0.0
+        self.step_i = 0
+        self.q, self.omega = _initial_tumble(self.rng)
+        self.reset_wheels()
+        self.user.held[:] = 0.0
+        self.user.last_tau[:] = 0.0
+        self.user._pulse_left = 0
+        self.paused = False
+        self.omega_hold[:] = 0.0
+        self.last_sensors = None
+        self.set_auto()
+
+    def set_torque_level(self, level: str) -> None:
+        self.user.set_level(level)
+
+    def nudge_torque_level(self, delta: int) -> None:
+        order = list(TORQUE_LEVEL_ORDER)
+        i = order.index(self.user.level) if self.user.level in order else 1
+        self.user.set_level(order[int(np.clip(i + delta, 0, len(order) - 1))])
+
+    def set_camera_preset(self, preset_id: str) -> None:
+        self.camera_preset = preset_by_id(preset_id).id
+
     def environment_at(self, t: float, q: np.ndarray):
+        del q
         r, v = rv_eci(t, self.config.altitude_m, self.config.inclination_deg)
         sun = sun_eci(t)
         b = mag_dipole_eci(r)
@@ -74,6 +134,8 @@ class AdcsSimulation:
         return tau_gg + tau_m + tau_u
 
     def step(self) -> None:
+        if self.paused:
+            return
         cfg = self.config
         if cfg.scripted_tumble_s is not None:
             if self.t < cfg.scripted_tumble_s <= self.t + self.dt:
@@ -88,7 +150,8 @@ class AdcsSimulation:
         if self.step_i % self.ctrl_every == 0:
             sample = self.sensors.measure(self.q, self.omega, r, v, b, sun)
             self.last_sensors = sample
-            self.u_cmd = self.controller.compute(self.mode, sample, self.wheels.omega)
+            ref = ControlRef(omega_cmd=self.omega_hold)
+            self.u_cmd = self.controller.compute(self.mode, sample, self.wheels.omega, ref)
 
         tau_rw, h_w = self.wheels.apply(self.u_cmd, self.dt)
         self.tau_rw = tau_rw
@@ -113,6 +176,18 @@ class AdcsSimulation:
             tau_user=self.user.last_tau,
             tau_rw=self.tau_rw,
             user_active=self.user.active(),
+            nadir_cmd=self.vehicle.nadir_body_cmd,
+            rw_u=self.wheels.u,
+            rw_sat=self.wheels.saturated(),
+            sensor_noise=self.sensors.enabled,
+            mode_source=self.mode_source,
+            paused=self.paused,
+            torque_level=self.user.level,
+            camera=self.camera_preset,
+            omega_cmd=self.omega_hold,
+            held=self.user.held,
+            held_axes=self.user.held_axes(),
+            rpm_max=self.vehicle.rw_rpm_max,
         )
 
     def run(self, duration_s: float | None = None, log_hz: float = 20.0) -> list[Frame]:

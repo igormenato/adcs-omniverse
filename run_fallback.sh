@@ -32,5 +32,5 @@ fi
 
 echo "[fallback] FSW: tenta Basilisk (bsk no uv.lock), senão PD in-repo"
 echo "[fallback] http://${HOST}:${PORT}/"
-echo "[fallback] teclas 1–6 e T = distúrbio; o ADCS rejeita em malha fechada"
+echo "[fallback] teclas: D S H R N A modos · 1–6 T distúrbio · I ruído · C 7–0 câmera · P pausa"
 exec uv run python "$ROOT/fallback/serve.py" --host "$HOST" --port "$PORT" "$@"

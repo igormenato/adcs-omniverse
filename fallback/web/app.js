@@ -32,13 +32,36 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x02040a);
 scene.fog = new THREE.FogExp2(0x02040a, 0.012);
 
+const PRESETS = {
+  chase: { eye: [1.15, 0.72, 0.55], target: [0, 0, 0] },
+  profile: { eye: [0.05, 1.55, 0.18], target: [0, 0, 0] },
+  limb: { eye: [1.55, -2.15, 1.05], target: [0, -3.2, 0] },
+  sun: { eye: [-1.40, 0.42, 0.48], target: [0, 0, 0] },
+  wide: { eye: [2.55, 1.85, 1.45], target: [0, 0, 0] },
+};
+const PRESET_KEYS = { "7": "chase", "8": "profile", "9": "limb", "0": "wide" };
+let cameraPreset = "chase";
+
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.05, 200);
-camera.position.set(1.25, 0.85, 0.7);
+camera.position.set(1.15, 0.72, 0.55);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.target.set(0, 0, 0);
 controls.minDistance = 0.45;
-controls.maxDistance = 8;
+controls.maxDistance = 12;
+
+function applyPreset(id, announce = true) {
+  const p = PRESETS[id];
+  if (!p) return;
+  cameraPreset = id;
+  camera.position.set(...p.eye);
+  controls.target.set(...p.target);
+  controls.update();
+  document.querySelectorAll("button[data-cam]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.cam === id);
+  });
+  if (announce) postInput({ type: "camera", preset: id });
+}
 
 scene.add(new THREE.AmbientLight(0x6f8cbc, 0.35));
 const sunLight = new THREE.DirectionalLight(0xfff1d0, 2.4);
@@ -188,7 +211,8 @@ function pointArrow(obj, vec) {
 }
 
 function fmt(v, d = 1) {
-  return `[${v[0].toFixed(d)} ${v[1].toFixed(d)} ${v[2].toFixed(d)}]`;
+  const a = v || [0, 0, 0];
+  return `[${a[0].toFixed(d)} ${a[1].toFixed(d)} ${a[2].toFixed(d)}]`;
 }
 
 const el = (id) => document.getElementById(id);
@@ -198,6 +222,32 @@ async function postInput(payload) {
   try {
     await fetch("/api/input", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   } catch (_) { /* playback-only */ }
+}
+
+const MODE_CLASS = {
+  DETUMBLE: "detumble",
+  SUN_POINT: "sun",
+  SUN_HOLD: "hold",
+  RATE_HOLD: "rate",
+  NADIR: "nadir",
+};
+const LEVEL_PT = { light: "Leve · Light", med: "Médio · Medium", hard: "Forte · Hard" };
+const CAM_PT = {
+  chase: "Perseguição · Chase",
+  profile: "Perfil · Profile",
+  limb: "Limbo · Limb",
+  sun: "Sol · Sun",
+  wide: "Aberta · Wide",
+};
+
+function setGauge(id, frac, rpm, sat) {
+  const bar = el("bar" + id);
+  const lab = el("rpm" + id);
+  const row = bar.closest(".g");
+  const f = Math.max(0, Math.min(1, frac || 0));
+  bar.style.width = `${(f * 100).toFixed(0)}%`;
+  lab.textContent = `${(rpm || 0).toFixed(0)}`;
+  row.classList.toggle("sat", !!sat);
 }
 
 function applyState(s) {
@@ -214,22 +264,69 @@ function applyState(s) {
   wheels[1].rotation.y += (s.rw_rpm[1] || 0) * 0.0004;
   wheels[2].rotation.z += (s.rw_rpm[2] || 0) * 0.0004;
 
-  const mode = s.mode === "DETUMBLE" ? "DETUMBLING" : "APONTAMENTO SOLAR";
   const modeEl = el("mode");
-  modeEl.textContent = mode;
-  modeEl.className = "mode " + (s.user_active ? "hit" : s.mode === "DETUMBLE" ? "detumble" : "sun");
+  modeEl.textContent = s.mode_label || s.mode;
+  const cls = s.user_active ? "hit" : (MODE_CLASS[s.mode] || "detumble");
+  modeEl.className = "mode " + cls;
+  el("src").textContent = s.source_label || s.mode_source || "auto";
+  el("pauseBadge").classList.toggle("hidden", !s.paused);
   el("t").textContent = `${s.t.toFixed(1)} s`;
   el("engine").textContent = s.engine_label || s.engine;
   el("omega").textContent = `${fmt(s.omega_dps)} °/s`;
   el("wnorm").textContent = `${s.omega_norm_dps.toFixed(1)} °/s`;
-  el("rpm").textContent = `${fmt(s.rw_rpm, 0)} RPM`;
+  el("wcmd").textContent = `${fmt(s.omega_cmd_dps || [0, 0, 0])} °/s`;
   el("sun").textContent = `${s.sun_err_deg.toFixed(1)} °`;
-  el("tau").textContent = `${fmt(s.tau_user.map((x) => x * 1e3))} mN·m`;
+  el("nadir").textContent = `${(s.nadir_err_deg || 0).toFixed(1)} °`;
+  el("tau").textContent = `${fmt((s.tau_user || [0, 0, 0]).map((x) => x * 1e3))} mN·m`;
+  el("held").textContent = (s.held_axes && s.held_axes.length) ? s.held_axes.join("  ") : "—";
+  el("level").textContent = LEVEL_PT[s.torque_level] || s.torque_level || "—";
+  el("noise").textContent = s.sensor_noise ? "ON" : "OFF";
+  el("cam").textContent = CAM_PT[s.camera] || s.camera || cameraPreset;
+  if (s.camera && s.camera !== cameraPreset) applyPreset(s.camera, false);
+  el("noiseBtn").classList.toggle("on", !!s.sensor_noise);
+  el("pauseBtn").classList.toggle("on", !!s.paused);
+  document.querySelectorAll("button[data-mode]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.mode === s.mode);
+  });
+  document.querySelectorAll("button[data-auto]").forEach((b) => {
+    b.classList.toggle("on", s.mode_source === "auto");
+  });
+  document.querySelectorAll("button[data-level]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.level === s.torque_level);
+  });
+  document.querySelectorAll("button[data-cam]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.cam === (s.camera || cameraPreset));
+  });
+
+  const frac = s.rw_frac || [0, 0, 0];
+  const satF = s.rw_sat || [false, false, false];
+  setGauge("x", frac[0], s.rw_rpm[0], satF[0]);
+  setGauge("y", frac[1], s.rw_rpm[1], satF[1]);
+  setGauge("z", frac[2], s.rw_rpm[2], satF[2]);
+  const satTag = el("satTag");
+  satTag.textContent = s.rw_any_sat ? "SAT" : "OK";
+  satTag.className = "pill" + (s.rw_any_sat ? " bad" : "");
+
   const banner = el("banner");
-  banner.className = s.user_active ? "hit" : "ok";
-  banner.textContent = s.user_active
-    ? "DISTÚRBIO APLICADO — o ADCS está rejeitando o torque"
-    : "LEO ~500 km · 3 rodas de reação · sem magnetorquers";
+  if (s.paused) {
+    banner.className = "pause";
+    el("bannerPt").textContent = "PAUSADO — física congelada (P continua)";
+    el("bannerEn").textContent = "PAUSED — physics frozen (P resumes)";
+  } else if (s.user_active) {
+    banner.className = s.rw_any_sat ? "sat" : "hit";
+    const satPt = s.rw_any_sat ? "  ·  RW SAT" : "";
+    const satEn = s.rw_any_sat ? "  ·  RW SAT" : "";
+    el("bannerPt").textContent = "DISTÚRBIO APLICADO — o ADCS está rejeitando o torque" + satPt;
+    el("bannerEn").textContent = "DISTURBANCE ON — ADCS is rejecting the torque" + satEn;
+  } else if (s.rw_any_sat) {
+    banner.className = "sat";
+    el("bannerPt").textContent = "RODA SATURADA — sem MTQ não há dump de momento (Esc = reset)";
+    el("bannerEn").textContent = "WHEEL SATURATED — no MTQ, no momentum dump (Esc = reset)";
+  } else {
+    banner.className = "ok";
+    el("bannerPt").textContent = "LEO ~500 km · 3 rodas de reação · sem magnetorquers";
+    el("bannerEn").textContent = "LEO ~500 km · 3 reaction wheels · no magnetorquers";
+  }
 }
 
 async function poll() {
@@ -240,18 +337,33 @@ async function poll() {
 }
 
 const held = new Set();
-function sendKey(key, pressed) {
-  postInput({ type: "key", key, pressed });
-}
+const REPEAT = new Set(["1", "2", "3", "4", "5", "6"]);
 window.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
   const k = e.key.toLowerCase();
-  if (held.has(k)) return;
-  if ("123456".includes(k)) { held.add(k); sendKey(k, true); }
-  if (k === "t") postInput({ type: "tumble" });
+  if (REPEAT.has(k)) {
+    held.add(k);
+    postInput({ type: "key", key: k, pressed: true });
+    return;
+  }
+  if (k === "t") { postInput({ type: "tumble" }); return; }
+  if ("dshrnaiwp[]-=cx".includes(k)) {
+    postInput({ type: "key", key: k, pressed: true });
+    return;
+  }
+  if (k === "escape") {
+    postInput({ type: "reset" });
+    applyPreset("chase", false);
+    return;
+  }
+  if (PRESET_KEYS[k]) applyPreset(PRESET_KEYS[k]);
 });
 window.addEventListener("keyup", (e) => {
   const k = e.key.toLowerCase();
-  if ("123456".includes(k)) { held.delete(k); sendKey(k, false); }
+  if (REPEAT.has(k)) {
+    held.delete(k);
+    postInput({ type: "key", key: k, pressed: false });
+  }
 });
 document.querySelectorAll("button[data-axis]").forEach((btn) => {
   const axis = Number(btn.dataset.axis);
@@ -264,7 +376,27 @@ document.querySelectorAll("button[data-axis]").forEach((btn) => {
   btn.addEventListener("touchstart", (e) => { e.preventDefault(); down(); });
   btn.addEventListener("touchend", up);
 });
+document.querySelectorAll("button[data-mode]").forEach((btn) => {
+  btn.addEventListener("click", () => postInput({ type: "mode", mode: btn.dataset.mode }));
+});
+document.querySelectorAll("button[data-auto]").forEach((btn) => {
+  btn.addEventListener("click", () => postInput({ type: "auto" }));
+});
+document.querySelectorAll("button[data-cam]").forEach((btn) => {
+  btn.addEventListener("click", () => applyPreset(btn.dataset.cam));
+});
+document.querySelectorAll("button[data-level]").forEach((btn) => {
+  btn.addEventListener("click", () => postInput({ type: "torque_level", level: btn.dataset.level }));
+});
 el("tumble").addEventListener("click", () => postInput({ type: "tumble" }));
+el("pulse").addEventListener("click", () => postInput({ type: "pulse", axis: 1, sign: 1 }));
+el("noiseBtn").addEventListener("click", () => postInput({ type: "noise" }));
+el("pauseBtn").addEventListener("click", () => postInput({ type: "pause" }));
+el("rwBtn").addEventListener("click", () => postInput({ type: "wheels_reset" }));
+el("resetBtn").addEventListener("click", () => {
+  postInput({ type: "reset" });
+  applyPreset("chase", false);
+});
 
 window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
@@ -272,6 +404,7 @@ window.addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+applyPreset("chase", false);
 setInterval(poll, 50);
 poll();
 
