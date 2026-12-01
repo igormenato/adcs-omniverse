@@ -10,6 +10,7 @@ A lecturer and students watching a CubeSat 2U ADCS demo. They need to read **mod
 
 - Dark because the use scene is space on a projector, not because “tech UI is dark.”
 - One primary read: the mode chip. Two teaching numbers: |ω| and sun error.
+- Eclipse is a status pill, not a third hero. The 2-minute lesson is one cue card.
 - Accent is solar-cell gold from the +Z face, not cyan-on-black HUD cliché.
 - Portuguese leads; English appears on the mode chip and the key legend, not on every label.
 - Density is earned. Duplicate bilingual captions, kickers, and nested cards do not.

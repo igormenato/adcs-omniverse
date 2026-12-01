@@ -129,11 +129,11 @@ def main() -> int:
     import omni.usd
 
     from adcs_sim.camera import DEFAULT_PRESET
-    from adcs_sim.commands import handle_key
+    from adcs_sim.commands import apply_input, handle_key
     from adcs_sim.constants import DemoConfig
     from adcs_sim.hud_copy import keys_help_line
     from adcs_sim.simulation import AdcsSimulation
-    from isaac.input_map import bind_carb_keyboard
+    from isaac.input_map import bind_carb_keyboard, bind_carb_mouse
     from isaac.overlay import TelemetryHud
     from isaac.scene import build_world, update_scene
 
@@ -171,6 +171,11 @@ def main() -> int:
     hud = TelemetryHud(sim, apply_cam)
     bind_carb_keyboard(on_key)
 
+    def on_drag(dx: float, dy: float, pressed: bool) -> None:
+        apply_input(sim, {"type": "drag", "dx": dx, "dy": dy, "pressed": pressed})
+
+    bind_carb_mouse(on_drag)
+
     # Physics at 100 Hz; render every N steps so the viewport stays smooth.
     render_every = 5
     max_steps = None if args.duration <= 0 else int(args.duration / sim.dt)
@@ -200,6 +205,8 @@ def main() -> int:
                     last_cam["auto_sun"] = True
             else:
                 last_cam["auto_sun"] = False
+            if fr.camera and fr.camera != last_cam["id"]:
+                apply_cam(fr.camera, sun_eci)
             if last_cam["id"] == "sun":
                 _apply_camera(stage, "sun", sun_eci)
             hud.update(fr, sim.engine_label)

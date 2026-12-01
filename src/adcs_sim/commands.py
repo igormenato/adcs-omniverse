@@ -11,6 +11,7 @@ from typing import Any
 
 from adcs_sim.camera import PRESET_KEYS, next_preset
 from adcs_sim.constants import TORQUE_LEVEL_ORDER, Mode
+from adcs_sim.disturbance import screen_drag_to_body
 
 MODE_KEYS: dict[str, Mode] = {
     "d": Mode.DETUMBLE,
@@ -96,6 +97,43 @@ def apply_input(sim: Any, data: dict) -> CommandResult:
         sim.user.pulse_axis(int(data.get("axis", 1)), float(data.get("sign", 1.0)))
         out.note = "pulse"
         return out
+    if kind == "drag":
+        pressed = bool(data.get("pressed", True))
+        if not pressed:
+            sim.user.clear_drag()
+            out.note = "drag:off"
+            return out
+        if "body" in data:
+            sim.user.set_drag(data.get("body") or [0.0, 0.0, 0.0])
+        else:
+            tau = screen_drag_to_body(
+                float(data.get("dx", 0.0)),
+                float(data.get("dy", 0.0)),
+                sim.q,
+                sim.camera_preset,
+                sun_eci=None,
+            )
+            sim.user.set_drag(tau)
+        out.note = "drag"
+        return out
+    if kind == "eclipse":
+        if "umbra" in data:
+            cam = sim.jump_eclipse(bool(data.get("umbra")))
+        else:
+            cam = sim.toggle_eclipse()
+        out.camera = cam
+        out.note = f"eclipse:{int(sim.eclipse_forced)}"
+        return out
+    if kind == "lesson":
+        if "on" in data:
+            if bool(data.get("on")):
+                sim.start_lesson()
+            else:
+                sim.stop_lesson()
+        else:
+            sim.toggle_lesson()
+        out.note = f"lesson:{int(sim.lesson_on)}"
+        return out
     return out
 
 
@@ -153,5 +191,14 @@ def handle_key(sim: Any, key: str, pressed: bool) -> CommandResult:
         return out
     if k in TORQUE_LEVEL_ORDER:
         sim.set_torque_level(k)
+        return out
+    if k == "e":
+        cam = sim.toggle_eclipse()
+        out.camera = cam
+        out.note = f"eclipse:{int(sim.eclipse_forced)}"
+        return out
+    if k == "l":
+        sim.toggle_lesson()
+        out.note = f"lesson:{int(sim.lesson_on)}"
         return out
     return out

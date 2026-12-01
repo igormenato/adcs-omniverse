@@ -10,6 +10,8 @@ from adcs_sim.camera import PRESETS
 from adcs_sim.commands import apply_input
 from adcs_sim.constants import Mode, TORQUE_LEVEL_ORDER
 from adcs_sim.hud_copy import (
+    BANNER_ECLIPSE_EN,
+    BANNER_ECLIPSE_PT,
     BANNER_HIT_EN,
     BANNER_HIT_PT,
     BANNER_IDLE_EN,
@@ -60,7 +62,7 @@ class TelemetryHud:
             import omni.ui as ui
 
             self.ui = ui
-            self.window = ui.Window("ADCS CubeSat 2U", width=440, height=760)
+            self.window = ui.Window("ADCS CubeSat 2U", width=440, height=820)
             self._build(ui)
             self.enabled = True
         except Exception as exc:
@@ -86,6 +88,7 @@ class TelemetryHud:
                 lab("src", "AUTO")
                 lab("wnorm", "|ω|  0.0 °/s", HERO, 28)
                 lab("sun", "Sol  — °", HERO, 28)
+                lab("ecl", "Sol: CSS OK")
                 ui.Spacer(height=8)
                 lab("t", "t = 0.0 s")
                 lab("engine", "FSW: —")
@@ -115,7 +118,7 @@ class TelemetryHud:
                     ui.Button("N Nadir", clicked_fn=lambda: self._cmd({"type": "mode", "mode": "NADIR"}))
                     ui.Button("A Auto", clicked_fn=lambda: self._cmd({"type": "auto"}))
                 ui.Spacer(height=8)
-                ui.Label("Distúrbio — segure o eixo", style={"font_size": 14, "color": WARN})
+                ui.Label("Distúrbio — arraste o CubeSat ou segure o eixo", style={"font_size": 14, "color": WARN})
                 with ui.HStack(height=32):
                     ui.Button("+X (1)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 0, "sign": 1}))
                     ui.Button("+Y (2)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 1, "sign": 1}))
@@ -145,7 +148,11 @@ class TelemetryHud:
                     ui.Button("I Ruído", clicked_fn=lambda: self._cmd({"type": "noise"}))
                     ui.Button("P Pausa", clicked_fn=lambda: self._cmd({"type": "pause"}))
                     ui.Button("W RW", clicked_fn=lambda: self._cmd({"type": "wheels_reset"}))
+                with ui.HStack(height=32):
+                    ui.Button("E Eclipse", clicked_fn=lambda: self._cmd({"type": "eclipse"}))
+                    ui.Button("L Aula", clicked_fn=lambda: self._cmd({"type": "lesson"}))
                 ui.Button("Esc Reset", clicked_fn=lambda: self._cmd({"type": "reset"}), height=34)
+                lab("lesson", "")
                 lab("help", keys_help_line(), META)
 
     def update(self, frame, engine_label: str) -> None:
@@ -157,6 +164,8 @@ class TelemetryHud:
         frac = frame.rw_frac or (np.abs(rpm) / 6000.0).tolist()
         sat = frame.rw_sat or [False, False, False]
         axes = " ".join(frame.held_axes or []) or "—"
+        ecl = float(getattr(frame, "eclipse", 0.0) or 0.0)
+        sun_ok = bool(getattr(frame, "sun_valid", True)) and ecl < 0.5
         if frame.paused:
             banner = f"{BANNER_PAUSE_PT}  /  {BANNER_PAUSE_EN}"
         elif frame.user_active:
@@ -165,10 +174,18 @@ class TelemetryHud:
             banner = f"{BANNER_HIT_PT}  /  {BANNER_HIT_EN}  ({axes}){extra}"
         elif frame.mtq_dumping:
             banner = f"{BANNER_DUMP_PT}  /  {BANNER_DUMP_EN}"
+        elif ecl >= 0.5:
+            banner = f"{BANNER_ECLIPSE_PT}  /  {BANNER_ECLIPSE_EN}"
         elif frame.rw_any_sat:
             banner = f"{BANNER_SAT_PT}  /  {BANNER_SAT_EN}"
         else:
             banner = f"{BANNER_IDLE_PT}  /  {BANNER_IDLE_EN}"
+        lesson = ""
+        if getattr(frame, "lesson_on", False):
+            lesson = (
+                f"Aula {frame.lesson_index}/{frame.lesson_total}  {frame.lesson_clock}  —  "
+                f"{frame.lesson_pt}"
+            )
         wcmd = frame.omega_cmd_dps or [0.0, 0.0, 0.0]
         noise = "ON" if frame.sensor_noise else "OFF"
         sat_txt = "SAT" if frame.rw_any_sat else "OK"
@@ -180,7 +197,8 @@ class TelemetryHud:
             "omega": f"ω = {_fmt_vec(frame.omega_dps)} °/s",
             "wnorm": f"|ω|  {frame.omega_norm_dps:.1f} °/s",
             "wcmd": f"ω cmd = {_fmt_vec(wcmd)} °/s",
-            "sun": f"Sol  {frame.sun_err_deg:5.1f} °",
+            "sun": "Sol  —  CSS" if not sun_ok else f"Sol  {frame.sun_err_deg:5.1f} °",
+            "ecl": "ECLIPSE · CSS DARK" if ecl >= 0.5 else "Sol: CSS OK",
             "nadir": f"{field_pt('nadir')} = {frame.nadir_err_deg:5.1f} °",
             "rpm": f"{field_pt('rpm')}  {_fmt_vec(rpm, 0)} RPM",
             "barx": f"X {_bar(frac[0])}  {rpm[0]:+.0f}" + ("  SAT" if sat[0] else ""),
@@ -194,6 +212,7 @@ class TelemetryHud:
             "level": f"Nível: {TORQUE_PT_EN.get(frame.torque_level, (frame.torque_level, ''))[0]}",
             "cam": f"Câmera: {camera_badge(frame.camera)}",
             "banner": banner,
+            "lesson": lesson,
         }
         if self.enabled:
             for k, v in text.items():

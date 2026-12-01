@@ -49,8 +49,10 @@ def bind_carb_keyboard(on_key: Callable[[str, bool], None]) -> object | None:
         ("A", "a"),
         ("C", "c"),
         ("D", "d"),
+        ("E", "e"),
         ("H", "h"),
         ("I", "i"),
+        ("L", "l"),
         ("N", "n"),
         ("P", "p"),
         ("R", "r"),
@@ -93,3 +95,63 @@ def bind_carb_keyboard(on_key: Callable[[str, bool], None]) -> object | None:
         return True
 
     return input_iface.subscribe_to_keyboard_events(keyboard, handler)
+
+
+def bind_carb_mouse(on_drag) -> object | None:
+    """Left-drag near the CubeSat (screen center) applies body torque."""
+    try:
+        import carb.input
+        import omni.appwindow
+    except Exception as exc:
+        print(f"[adcs] mouse carb indisponível ({exc})")
+        return None
+
+    app_window = omni.appwindow.get_default_app_window()
+    mouse = app_window.get_mouse()
+    input_iface = carb.input.acquire_input_interface()
+    dragging = {"on": False, "x0": 0.0, "y0": 0.0}
+
+    def _coords(event):
+        x = getattr(event, "x", None)
+        y = getattr(event, "y", None)
+        if x is None:
+            try:
+                x, y = input_iface.get_mouse_coords_pixel(mouse)
+            except Exception:
+                return 0.0, 0.0
+        return float(x), float(y)
+
+    def handler(event, *args, **kwargs):
+        del args, kwargs
+        et = event.type
+        down = et == carb.input.MouseEventType.LEFT_BUTTON_DOWN
+        up = et == carb.input.MouseEventType.LEFT_BUTTON_UP
+        move = et == carb.input.MouseEventType.MOVE
+        if not (down or up or move):
+            return True
+        x, y = _coords(event)
+        if down:
+            try:
+                w = float(app_window.get_width())
+                h = float(app_window.get_height())
+            except Exception:
+                w, h = 1920.0, 1080.0
+            nx = abs(x / max(w, 1.0) - 0.5)
+            ny = abs(y / max(h, 1.0) - 0.5)
+            if nx < 0.18 and ny < 0.22:
+                dragging["on"] = True
+                dragging["x0"] = x
+                dragging["y0"] = y
+                on_drag(0.0, 0.08, True)
+            return True
+        if up and dragging["on"]:
+            dragging["on"] = False
+            on_drag(0.0, 0.0, False)
+            return True
+        if move and dragging["on"]:
+            dx = (x - dragging["x0"]) / 140.0
+            dy = (dragging["y0"] - y) / 140.0
+            on_drag(dx, dy, True)
+        return True
+
+    return input_iface.subscribe_to_mouse_events(mouse, handler)

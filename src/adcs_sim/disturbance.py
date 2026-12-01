@@ -6,8 +6,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from adcs_sim.camera import frame_for_preset
 from adcs_sim.constants import TORQUE_LEVELS, TUMBLE_IMPULSE_DPS, USER_TORQUE_NM
-from adcs_sim.math_so3 import normalize
+from adcs_sim.math_so3 import normalize, rotate_n_to_b
 
 
 # Keyboard map shared with Isaac overlay and the web HUD.
@@ -24,6 +25,7 @@ class UserDisturbance:
     tumble_dps: float = TUMBLE_IMPULSE_DPS
     level: str = "med"
     held: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    drag: np.ndarray = field(default_factory=lambda: np.zeros(3))
     impulse_omega: np.ndarray = field(default_factory=lambda: np.zeros(3))
     last_tau: np.ndarray = field(default_factory=lambda: np.zeros(3))
     _pulse_left: int = 0
@@ -48,6 +50,20 @@ class UserDisturbance:
         elif k in KEY_MINUS:
             self.held[KEY_MINUS[k]] = -1.0 if pressed else 0.0
 
+    def set_drag(self, body_vec) -> None:
+        v = np.asarray(body_vec, dtype=float).reshape(3)
+        n = float(np.linalg.norm(v))
+        if n < 1e-9:
+            self.drag[:] = 0.0
+            return
+        scale = min(n, 1.0)
+        self.drag = (v / n) * scale
+
+    def clear_drag(self) -> None:
+        self.drag[:] = 0.0
+        if float(np.linalg.norm(self.held)) < 1e-9 and self._pulse_left == 0:
+            self.last_tau[:] = 0.0
+
     def pulse_axis(self, axis: int = 1, sign: float = 1.0, steps: int = _PULSE_STEPS) -> None:
         self._pulse_axis = int(np.clip(axis, 0, 2))
         self._pulse_sign = 1.0 if sign >= 0.0 else -1.0
@@ -70,7 +86,11 @@ class UserDisturbance:
         if self._pulse_left > 0:
             held[self._pulse_axis] = self._pulse_sign
             self._pulse_left -= 1
-        tau = held * self.torque_nm
+        cmd = held + self.drag
+        n = float(np.linalg.norm(cmd))
+        if n > 1.0:
+            cmd = cmd / n
+        tau = cmd * self.torque_nm
         self.last_tau = tau.copy()
         return tau
 
@@ -78,6 +98,7 @@ class UserDisturbance:
         return bool(
             np.linalg.norm(self.last_tau) > 1e-9
             or np.linalg.norm(self.held) > 0.0
+            or np.linalg.norm(self.drag) > 0.0
             or self._pulse_left > 0
         )
 
@@ -94,4 +115,28 @@ class UserDisturbance:
             tag = labels[self._pulse_axis] if self._pulse_sign > 0 else neg[self._pulse_axis]
             if tag not in names:
                 names.append(tag)
+        if float(np.linalg.norm(self.drag)) > 0.12:
+            names.append("drag")
         return names
+
+
+def screen_drag_to_body(
+    dx: float,
+    dy: float,
+    q: np.ndarray,
+    camera_preset: str,
+    sun_eci: np.ndarray | None = None,
+) -> np.ndarray:
+    """Map pointer delta (right, up) to a body-frame torque direction.
+
+    Drag right → torque about camera-up (CubeSat spins with the pointer).
+    """
+    eye, target = frame_for_preset(camera_preset, sun_eci)
+    fwd = normalize(np.asarray(target, dtype=float) - np.asarray(eye, dtype=float))
+    world_up = np.array([0.0, 0.0, 1.0])
+    if abs(float(np.dot(fwd, world_up))) > 0.95:
+        world_up = np.array([0.0, 1.0, 0.0])
+    right = normalize(np.cross(fwd, world_up))
+    up = normalize(np.cross(right, fwd))
+    tau_world = up * float(dx) - right * float(dy)
+    return rotate_n_to_b(q, tau_world)

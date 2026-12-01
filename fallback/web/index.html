@@ -29,6 +29,7 @@
     <div id="badges">
       <div id="mode" class="mode detumble" aria-live="polite">DETUMBLING · Detumble</div>
       <div id="src" class="src">AUTO · Auto sequence</div>
+      <div id="eclBadge" class="src ecl hidden">ECLIPSE</div>
       <div id="pauseBadge" class="src hidden">PAUSA · Pause</div>
     </div>
   </header>
@@ -46,7 +47,7 @@
         <div class="hero-label">Sol</div>
         <div class="hero-readout">
           <span id="sun">—</span>
-          <span class="hero-unit">°</span>
+          <span class="hero-unit" id="sunUnit">°</span>
         </div>
       </div>
     </div>
@@ -57,6 +58,7 @@
       <div><dt>ω</dt><dd id="omega">[+0.0 +0.0 +0.0] °/s</dd></div>
       <div><dt>ω cmd</dt><dd id="wcmd">[+0.0 +0.0 +0.0] °/s</dd></div>
       <div><dt>Nadir</dt><dd id="nadir">—</dd></div>
+      <div><dt>CSS</dt><dd id="css">OK</dd></div>
     </dl>
 
     <section class="wheels">
@@ -103,7 +105,7 @@
 
     <div class="group highlight">
       <h2>Distúrbio</h2>
-      <p class="hint">Segure o eixo. O ADCS rejeita.</p>
+      <p class="hint">Clique e arraste o CubeSat, ou segure o eixo. O ADCS rejeita.</p>
       <div class="row">
         <button data-axis="0" data-sign="1"><kbd>1</kbd> +X</button>
         <button data-axis="1" data-sign="1"><kbd>2</kbd> +Y</button>
@@ -139,15 +141,25 @@
       <button id="pauseBtn"><kbd>P</kbd> Pausa</button>
       <button id="rwBtn"><kbd>W</kbd> RW</button>
     </div>
+    <div class="row toggles">
+      <button id="eclBtn"><kbd>E</kbd> Eclipse</button>
+      <button id="lessonBtn"><kbd>L</kbd> Aula</button>
+    </div>
     <button id="resetBtn"><kbd>Esc</kbd> Reset</button>
   </section>
+
+  <aside id="script" class="off" aria-live="polite">
+    <h2>Aula <span id="scriptIdx">1/6</span> <span id="scriptClock">0:00</span></h2>
+    <p id="scriptPt"></p>
+    <p id="scriptEn"></p>
+  </aside>
 
   <footer id="dock">
     <div id="banner" class="ok" aria-live="polite">
       <span id="bannerPt">LEO ~500 km · 3 RW · MTQ dump no campo B</span>
       <span class="en" id="bannerEn">LEO ~500 km · 3 RW · MTQ momentum dump into B</span>
     </div>
-    <p id="keys">D S H R N A modo · 1–6 T distúrbio · [ ] nível · I ruído · C 7–0 câmera · P pausa · W RW · Esc reset</p>
+    <p id="keys">D S H R N A modo · arraste o CubeSat · 1–6 T distúrbio · E eclipse · L aula · [ ] nível · I ruído · C 7–0 câmera · P pausa · W RW · Esc reset</p>
   </footer>
   <script type="module" src="./app.js"></script>
 </body>

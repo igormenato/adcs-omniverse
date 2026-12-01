@@ -13,13 +13,16 @@ from adcs_sim.controller import ControlRef, engine_banner, make_controller
 from adcs_sim.disturbance import UserDisturbance
 from adcs_sim.dynamics import attitude_step
 from adcs_sim.environment import (
+    eclipse_fraction,
+    find_anomaly_for_eclipse,
     gravity_gradient_torque,
     mag_dipole_eci,
     residual_dipole_torque,
     sun_eci,
 )
+from adcs_sim.lesson import LESSON_S, LessonAction, beat_at
 from adcs_sim.math_so3 import quat_normalize, rotate_n_to_b
-from adcs_sim.orbit import rv_eci
+from adcs_sim.orbit import orbit_elements, rv_eci
 from adcs_sim.sensors import SensorSuite
 from adcs_sim.telemetry import Frame, make_frame
 
@@ -64,6 +67,12 @@ class AdcsSimulation:
         self.paused = False
         self.camera_preset = DEFAULT_PRESET
         self.last_sensors = None
+        self.nu0 = 0.0
+        self.eclipse_forced = False
+        self.lesson_on = False
+        self.lesson_t0 = 0.0
+        self.lesson_fired: set[int] = set()
+        self.last_eclipse = 0.0
 
     def current_mode(self) -> Mode:
         if self.mode_source is ModeSource.MANUAL:
@@ -105,11 +114,19 @@ class AdcsSimulation:
         self.mtq.reset()
         self.tau_mtq[:] = 0.0
         self.user.held[:] = 0.0
+        self.user.drag[:] = 0.0
         self.user.last_tau[:] = 0.0
         self.user._pulse_left = 0
         self.paused = False
         self.omega_hold[:] = 0.0
         self.last_sensors = None
+        self.nu0 = 0.0
+        self.eclipse_forced = False
+        self.lesson_on = False
+        self.lesson_t0 = 0.0
+        self.lesson_fired.clear()
+        self.last_eclipse = 0.0
+        self.set_camera_preset(DEFAULT_PRESET)
         self.set_auto()
 
     def set_torque_level(self, level: str) -> None:
@@ -125,10 +142,92 @@ class AdcsSimulation:
 
     def environment_at(self, t: float, q: np.ndarray):
         del q
-        r, v = rv_eci(t, self.config.altitude_m, self.config.inclination_deg)
+        r, v = rv_eci(
+            t,
+            self.config.altitude_m,
+            self.config.inclination_deg,
+            nu0=self.nu0,
+        )
         sun = sun_eci(t)
         b = mag_dipole_eci(r)
         return r, v, sun, b
+
+    def _mean_motion(self) -> float:
+        _a, n, _inc, _p = orbit_elements(self.config.altitude_m, self.config.inclination_deg)
+        return float(n)
+
+    def jump_eclipse(self, umbra: bool | None = None) -> str:
+        """Slide the orbit in true anomaly so the CubeSat is in umbra or dayside.
+
+        Demo time `t` is unchanged (HUD clock keeps running). Returns a camera
+        preset the visualizer should snap to.
+        """
+        r, _v, sun, _b = self.environment_at(self.t, self.q)
+        if umbra is None:
+            umbra = eclipse_fraction(r, sun) < 0.5
+        u = find_anomaly_for_eclipse(
+            sun,
+            want_umbra=bool(umbra),
+            altitude_m=self.config.altitude_m,
+            inclination_deg=self.config.inclination_deg,
+        )
+        self.nu0 = float(u) - self._mean_motion() * self.t
+        self.eclipse_forced = bool(umbra)
+        r2, v2, sun2, b2 = self.environment_at(self.t, self.q)
+        self.last_eclipse = eclipse_fraction(r2, sun2)
+        self.last_sensors = self.sensors.measure(
+            self.q, self.omega, r2, v2, b2, sun2, eclipse=self.last_eclipse
+        )
+        # Viewport already dims the sun; leave the operator's camera alone.
+        return None
+
+    def toggle_eclipse(self) -> str:
+        r, _v, sun, _b = self.environment_at(self.t, self.q)
+        return self.jump_eclipse(eclipse_fraction(r, sun) < 0.5)
+
+    def start_lesson(self) -> None:
+        self.lesson_on = True
+        self.lesson_t0 = self.t
+        self.lesson_fired.clear()
+
+    def stop_lesson(self) -> None:
+        self.lesson_on = False
+
+    def toggle_lesson(self) -> None:
+        if self.lesson_on:
+            self.stop_lesson()
+        else:
+            self.start_lesson()
+
+    def lesson_elapsed(self) -> float:
+        if not self.lesson_on:
+            return 0.0
+        return max(0.0, self.t - self.lesson_t0)
+
+    def _lesson_tick(self) -> str | None:
+        if not self.lesson_on:
+            return None
+        elapsed = self.lesson_elapsed()
+        if elapsed >= LESSON_S:
+            self.lesson_on = False
+            return None
+        idx, beat = beat_at(elapsed)
+        if idx in self.lesson_fired:
+            return None
+        self.lesson_fired.add(idx)
+        action = beat.action
+        if action is LessonAction.NONE:
+            return None
+        if action is LessonAction.SUN_POINT:
+            if self.mode_source is ModeSource.AUTO and self.mode is Mode.DETUMBLE:
+                self.set_mode(Mode.SUN_POINT)
+            return None
+        if action is LessonAction.ECLIPSE:
+            return self.jump_eclipse(True)
+        if action is LessonAction.DAYSIDE:
+            return self.jump_eclipse(False)
+        _never: LessonAction = action
+        raise ValueError(f"unhandled lesson action {_never}")
 
     def _external_torque(self, q: np.ndarray, r: np.ndarray, b_eci: np.ndarray) -> np.ndarray:
         tau_gg = gravity_gradient_torque(self.vehicle.inertia_b, r, q)
@@ -145,7 +244,12 @@ class AdcsSimulation:
             if self.t < cfg.scripted_tumble_s <= self.t + self.dt:
                 self.user.request_tumble(self.rng)
         self.mode = self.current_mode()
+        cam = self._lesson_tick()
+        if cam:
+            self.set_camera_preset(cam)
         r, v, sun, b = self.environment_at(self.t, self.q)
+        ecl = eclipse_fraction(r, sun)
+        self.last_eclipse = ecl
 
         dw = self.user.pop_omega_impulse()
         if np.linalg.norm(dw) > 0.0:
@@ -153,7 +257,7 @@ class AdcsSimulation:
 
         b_b = rotate_n_to_b(self.q, b)
         if self.step_i % self.ctrl_every == 0:
-            sample = self.sensors.measure(self.q, self.omega, r, v, b, sun)
+            sample = self.sensors.measure(self.q, self.omega, r, v, b, sun, eclipse=ecl)
             self.last_sensors = sample
             ref = ControlRef(omega_cmd=self.omega_hold)
             self.u_cmd = self.controller.compute(self.mode, sample, self.wheels.omega, ref)
@@ -207,6 +311,9 @@ class AdcsSimulation:
             mtq_am2=self.mtq.m,
             tau_mtq=self.tau_mtq,
             mtq_dumping=self.mtq.dumping,
+            sun_valid=True if self.last_sensors is None else bool(self.last_sensors.sun_valid),
+            lesson_on=self.lesson_on,
+            lesson_elapsed=self.lesson_elapsed(),
         )
 
     def run(self, duration_s: float | None = None, log_hz: float = 20.0) -> list[Frame]:

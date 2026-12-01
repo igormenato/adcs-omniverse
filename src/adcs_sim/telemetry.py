@@ -9,9 +9,10 @@ from pathlib import Path
 import numpy as np
 
 from adcs_sim.constants import Mode, ModeSource, RW_RPM_MAX
+from adcs_sim.environment import eclipse_fraction
 from adcs_sim.hud_copy import mode_badge, source_badge
+from adcs_sim.lesson import BEATS, beat_at, clock_label
 from adcs_sim.math_so3 import angle_between, dcm_bn, normalize, rotate_n_to_b
-from adcs_sim.scene_vis import eclipse_fraction
 
 
 @dataclass
@@ -51,6 +52,13 @@ class Frame:
     mtq_dumping: bool = False
     sun_eci: list[float] | None = None
     eclipse: float = 0.0
+    sun_valid: bool = True
+    lesson_on: bool = False
+    lesson_index: int = 0
+    lesson_total: int = 0
+    lesson_pt: str = ""
+    lesson_en: str = ""
+    lesson_clock: str = "0:00"
 
 
 def sun_error_deg(q: np.ndarray, sun_eci: np.ndarray, sun_cmd: np.ndarray) -> float:
@@ -105,6 +113,10 @@ def make_frame(
     mtq_am2: np.ndarray | None = None,
     tau_mtq: np.ndarray | None = None,
     mtq_dumping: bool = False,
+    sun_valid: bool = True,
+    eclipse: float | None = None,
+    lesson_on: bool = False,
+    lesson_elapsed: float = 0.0,
 ) -> Frame:
     cbn = dcm_bn(q)
     sun_err = sun_error_deg(q, sun_eci, sun_cmd)
@@ -117,6 +129,15 @@ def make_frame(
     omega_err = float(np.linalg.norm(np.degrees(omega) - np.degrees(w_cmd)))
     src = mode_source if isinstance(mode_source, ModeSource) else ModeSource(mode_source)
     u = np.zeros(3) if rw_u is None else np.asarray(rw_u, dtype=float).reshape(3)
+    ecl = eclipse_fraction(r_eci, sun_eci) if eclipse is None else float(np.clip(eclipse, 0.0, 1.0))
+    lesson_idx = 0
+    lesson_pt = ""
+    lesson_en = ""
+    if lesson_on:
+        lesson_idx, beat = beat_at(lesson_elapsed)
+        lesson_idx = lesson_idx + 1
+        lesson_pt = beat.pt
+        lesson_en = beat.en
     return Frame(
         t=float(t),
         mode=mode.value,
@@ -152,7 +173,14 @@ def make_frame(
         tau_mtq=np.zeros(3).tolist() if tau_mtq is None else np.asarray(tau_mtq, dtype=float).reshape(3).tolist(),
         mtq_dumping=bool(mtq_dumping),
         sun_eci=normalize(np.asarray(sun_eci, dtype=float).reshape(3)).tolist(),
-        eclipse=eclipse_fraction(r_eci, sun_eci),
+        eclipse=ecl,
+        sun_valid=bool(sun_valid) and ecl < 0.5,
+        lesson_on=bool(lesson_on),
+        lesson_index=lesson_idx,
+        lesson_total=len(BEATS),
+        lesson_pt=lesson_pt,
+        lesson_en=lesson_en,
+        lesson_clock=clock_label(lesson_elapsed) if lesson_on else "0:00",
     )
 
 

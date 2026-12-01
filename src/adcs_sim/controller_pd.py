@@ -56,15 +56,21 @@ class RwPdController:
             err = np.cross(n_cmd, n_hat)
             tau_body = self.kp_nadir * err - self.kd_nadir * omega
         elif mode is Mode.SUN_HOLD:
-            s_cmd = self.vehicle.sun_body_cmd
-            s_hat = normalize(sensors.sun_b)
-            err = np.cross(s_cmd, s_hat)
-            tau_body = self.kp_hold * err - self.kd_hold * omega
+            if not sensors.sun_valid:
+                tau_body = -self.kd_hold * omega
+            else:
+                s_cmd = self.vehicle.sun_body_cmd
+                s_hat = normalize(sensors.sun_b)
+                err = np.cross(s_cmd, s_hat)
+                tau_body = self.kp_hold * err - self.kd_hold * omega
         elif mode is Mode.SUN_POINT:
-            s_cmd = self.vehicle.sun_body_cmd
-            s_hat = normalize(sensors.sun_b)
-            err = np.cross(s_cmd, s_hat)
-            tau_body = self.kp_sun * err - self.kd_sun * omega
+            if not sensors.sun_valid:
+                tau_body = -self.kd_sun * omega
+            else:
+                s_cmd = self.vehicle.sun_body_cmd
+                s_hat = normalize(sensors.sun_b)
+                err = np.cross(s_cmd, s_hat)
+                tau_body = self.kp_sun * err - self.kd_sun * omega
         else:
             raise ValueError(f"unhandled mode {mode}")
 

@@ -1,4 +1,4 @@
-"""Viewport Sun helpers — lighting/eclipse only, no FSW side effects."""
+"""Viewport Sun helpers — visual scale. Eclipse geometry is shared with CSS."""
 
 from __future__ import annotations
 

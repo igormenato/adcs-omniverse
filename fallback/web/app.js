@@ -516,16 +516,22 @@ function applyState(s) {
   modeEl.className = "mode " + cls;
   el("src").textContent = s.source_label || s.mode_source || "auto";
   el("pauseBadge").classList.toggle("hidden", !s.paused);
+  const ecl = typeof s.eclipse === "number" ? s.eclipse : 0;
+  const sunValid = s.sun_valid !== false && ecl < 0.5;
+  el("eclBadge").classList.toggle("hidden", ecl < 0.5);
   el("t").textContent = `${s.t.toFixed(1)} s`;
   el("engine").textContent = s.engine_label || s.engine;
   el("omega").textContent = `${fmt(s.omega_dps)} °/s`;
   el("wnorm").textContent = s.omega_norm_dps.toFixed(1);
   el("wcmd").textContent = `${fmt(s.omega_cmd_dps || [0, 0, 0])} °/s`;
-  el("sun").textContent = s.sun_err_deg.toFixed(1);
+  el("sun").textContent = sunValid ? s.sun_err_deg.toFixed(1) : "—";
+  el("sunUnit").textContent = sunValid ? "°" : "CSS";
   el("nadir").textContent = `${(s.nadir_err_deg || 0).toFixed(1)} °`;
+  el("css").textContent = sunValid ? "OK" : "DARK";
   document.body.classList.toggle("is-hit", !!s.user_active);
   document.body.classList.toggle("is-sat", !!s.rw_any_sat);
   document.body.classList.toggle("is-paused", !!s.paused);
+  document.body.classList.toggle("is-eclipse", ecl >= 0.5);
   el("tau").textContent = `${fmt((s.tau_user || [0, 0, 0]).map((x) => x * 1e3))} mN·m`;
   el("held").textContent = (s.held_axes && s.held_axes.length) ? s.held_axes.join("  ") : "—";
   if (el("mtq")) {
@@ -585,6 +591,10 @@ function applyState(s) {
     banner.className = "sat";
     el("bannerPt").textContent = "MTQ DESAT — coils descarregam as rodas no B (Esc = reset)";
     el("bannerEn").textContent = "MTQ DESAT — coils dumping wheels into B (Esc = reset)";
+  } else if (ecl >= 0.5) {
+    banner.className = "ecl";
+    el("bannerPt").textContent = "ECLIPSE — CSS apagados; FSW segura a taxa";
+    el("bannerEn").textContent = "ECLIPSE — CSS dark; FSW holds rate";
   } else if (s.rw_any_sat) {
     banner.className = "sat";
     el("bannerPt").textContent = "RODA SATURADA — MTQ dump de momento no campo B";
@@ -594,6 +604,19 @@ function applyState(s) {
     el("bannerPt").textContent = "LEO ~500 km · 3 RW · MTQ dump no campo B";
     el("bannerEn").textContent = "LEO ~500 km · 3 RW · MTQ momentum dump into B";
   }
+
+  const script = el("script");
+  if (s.lesson_on && s.lesson_pt) {
+    script.classList.remove("off");
+    el("scriptIdx").textContent = `${s.lesson_index}/${s.lesson_total || 6}`;
+    el("scriptClock").textContent = s.lesson_clock || "0:00";
+    el("scriptPt").textContent = s.lesson_pt;
+    el("scriptEn").textContent = s.lesson_en || "";
+  } else {
+    script.classList.add("off");
+  }
+  el("eclBtn").classList.toggle("on", ecl >= 0.5);
+  el("lessonBtn").classList.toggle("on", !!s.lesson_on);
 }
 
 async function poll() {
@@ -616,7 +639,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (k === "t") { postInput({ type: "tumble" }); return; }
-  if ("dshrnaiwp[]-=cx".includes(k)) {
+  if ("dshrnaiwp[]-=cxel".includes(k)) {
     postInput({ type: "key", key: k, pressed: true });
     return;
   }
@@ -680,11 +703,86 @@ el("pulse").addEventListener("click", () => postInput({ type: "pulse", axis: 1, 
 el("noiseBtn").addEventListener("click", () => postInput({ type: "noise" }));
 el("pauseBtn").addEventListener("click", () => postInput({ type: "pause" }));
 el("rwBtn").addEventListener("click", () => postInput({ type: "wheels_reset" }));
+el("eclBtn").addEventListener("click", () => postInput({ type: "eclipse" }));
+el("lessonBtn").addEventListener("click", () => postInput({ type: "lesson" }));
 el("resetBtn").addEventListener("click", () => {
   postInput({ type: "reset" });
   autoSunFramed = false;
   applyPreset("chase", false);
 });
+
+const raycaster = new THREE.Raycaster();
+const pointerNdc = new THREE.Vector2();
+let draggingSat = false;
+let dragOrigin = null;
+let lastDragPost = 0;
+
+function pointerNdcFromEvent(e) {
+  pointerNdc.x = (e.clientX / innerWidth) * 2 - 1;
+  pointerNdc.y = -(e.clientY / innerHeight) * 2 + 1;
+}
+
+function hitSat(e) {
+  pointerNdcFromEvent(e);
+  raycaster.setFromCamera(pointerNdc, camera);
+  return raycaster.intersectObject(sat, true).length > 0;
+}
+
+function bodyTorqueFromDrag(dxPx, dyPx) {
+  const scale = 1 / 140;
+  const camRight = new THREE.Vector3();
+  const camUp = new THREE.Vector3();
+  const camFwd = new THREE.Vector3();
+  camera.matrixWorld.extractBasis(camRight, camUp, camFwd);
+  const tw = camUp.clone().multiplyScalar(dxPx * scale)
+    .addScaledVector(camRight, -dyPx * scale);
+  const qInv = sat.quaternion.clone().invert();
+  tw.applyQuaternion(qInv);
+  const n = tw.length();
+  if (n > 1) tw.multiplyScalar(1 / n);
+  return [tw.x, tw.y, tw.z];
+}
+
+function endSatDrag() {
+  if (!draggingSat) return;
+  draggingSat = false;
+  dragOrigin = null;
+  controls.enabled = true;
+  document.body.classList.remove("is-drag");
+  postInput({ type: "drag", pressed: false });
+}
+
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  if (!hitSat(e)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  draggingSat = true;
+  dragOrigin = { x: e.clientX, y: e.clientY };
+  controls.enabled = false;
+  document.body.classList.add("is-drag");
+  renderer.domElement.setPointerCapture(e.pointerId);
+  postInput({ type: "drag", body: bodyTorqueFromDrag(0, 12), pressed: true });
+}, true);
+
+renderer.domElement.addEventListener("pointermove", (e) => {
+  if (draggingSat && dragOrigin) {
+    const now = performance.now();
+    if (now - lastDragPost < 40) return;
+    lastDragPost = now;
+    postInput({
+      type: "drag",
+      body: bodyTorqueFromDrag(e.clientX - dragOrigin.x, dragOrigin.y - e.clientY),
+      pressed: true,
+    });
+    return;
+  }
+  document.body.classList.toggle("is-grab", !draggingSat && hitSat(e));
+});
+
+renderer.domElement.addEventListener("pointerup", endSatDrag);
+renderer.domElement.addEventListener("pointercancel", endSatDrag);
+window.addEventListener("blur", endSatDrag);
 
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.38, 0.93);
 const composer = new EffectComposer(renderer);
