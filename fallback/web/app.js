@@ -7,6 +7,8 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { createVisualFx } from "./visual_fx.js";
 
+const meshoptReady = MeshoptDecoder.ready;
+
 const EARTH_R = 16;
 const EARTH_D = 20.5;
 
@@ -156,6 +158,31 @@ function scaleObjectTo2U(obj) {
   obj.position.sub(center);
 }
 
+function countMeshTris(root) {
+  let tris = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    const g = o.geometry;
+    if (g.index) tris += g.index.count / 3;
+    else if (g.attributes.position) tris += g.attributes.position.count / 3;
+  });
+  return tris;
+}
+
+function useFlightMesh(root) {
+  const tris = countMeshTris(root);
+  if (tris < 200) {
+    console.warn(`[adcs] mesh suspeita (${tris} tris); mantendo placeholder`);
+    return false;
+  }
+  placeholder.visible = false;
+  scaleObjectTo2U(root);
+  sat.add(root);
+  visualFx.onFlightMesh(root);
+  window.__ADCS_MESH_TRIS__ = tris;
+  return true;
+}
+
 async function tryLoadFlightMesh() {
   let info = null;
   try {
@@ -168,16 +195,26 @@ async function tryLoadFlightMesh() {
     console.info("USD só no Isaac Sim; para o HUD web exporte assets/cubesat.glb");
     return;
   }
-  const onOk = (root) => {
-    placeholder.visible = false;
-    scaleObjectTo2U(root);
-    sat.add(root);
-    visualFx.onFlightMesh(root);
-  };
-  const onErr = (e) => console.warn("mesh", e);
-  if (ext === ".glb" || ext === ".gltf") gltfLoader().load(info.url, (g) => onOk(g.scene), undefined, onErr);
-  else if (ext === ".obj") new OBJLoader().load(info.url, onOk, undefined, onErr);
-  else if (ext === ".fbx") new FBXLoader().load(info.url, onOk, undefined, onErr);
+  const onErr = (e) => console.warn("[adcs] mesh load failed", e);
+  if (ext === ".glb" || ext === ".gltf") {
+    try {
+      await meshoptReady;
+    } catch (e) {
+      console.warn("[adcs] meshopt decoder not ready", e);
+      return;
+    }
+    gltfLoader().load(
+      info.url,
+      (g) => {
+        if (!useFlightMesh(g.scene)) placeholder.visible = true;
+      },
+      undefined,
+      onErr
+    );
+    return;
+  }
+  if (ext === ".obj") new OBJLoader().load(info.url, (root) => useFlightMesh(root), undefined, onErr);
+  else if (ext === ".fbx") new FBXLoader().load(info.url, (root) => useFlightMesh(root), undefined, onErr);
 }
 tryLoadFlightMesh();
 

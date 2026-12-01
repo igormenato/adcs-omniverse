@@ -62,7 +62,7 @@ const RW_ACCENTS = [
 ];
 
 export function createVisualFx({ viewport, scene, camera, sat, earth }) {
-  document.body.classList.add("potato-mode");
+  document.body.classList.add("adcs-swag");
 
   const labelRenderer = new CSS2DRenderer();
   labelRenderer.setSize(innerWidth, innerHeight);

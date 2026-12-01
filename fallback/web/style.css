@@ -136,14 +136,14 @@ button.tumble { width: 100%; margin: 2px 0 6px; background: #3d1f0a; border-colo
   h1 { font-size: 18px; }
 }
 
-/* --- potato-mode swagger (visual-only; sun disc/bloom lives on another PR) --- */
-body.potato-mode {
+/* --- demo swagger (sun disc/bloom on another PR) --- */
+body.adcs-swag {
   --bg: #03050f;
   --line: rgba(170, 120, 255, 0.34);
   --accent: #7df9ff;
   --panel: rgba(10, 8, 28, 0.82);
 }
-body.potato-mode #viewport canvas {
+body.adcs-swag #viewport canvas {
   filter: saturate(1.18) contrast(1.06);
 }
 #fx-scan {
@@ -166,26 +166,26 @@ body.potato-mode #viewport canvas {
   z-index: 1;
   background: radial-gradient(ellipse at center, transparent 50%, rgba(2, 5, 18, 0.72) 100%);
 }
-body.potato-mode #topbar,
-body.potato-mode #hud,
-body.potato-mode #controls,
-body.potato-mode #banner,
-body.potato-mode #keys {
+body.adcs-swag #topbar,
+body.adcs-swag #hud,
+body.adcs-swag #controls,
+body.adcs-swag #banner,
+body.adcs-swag #keys {
   border-color: rgba(125, 249, 255, 0.28);
   box-shadow:
     0 0 0 1px rgba(255, 120, 220, 0.08) inset,
     0 12px 40px rgba(0, 0, 0, 0.45),
     0 0 28px rgba(76, 201, 240, 0.08);
 }
-body.potato-mode .mode {
+body.adcs-swag .mode {
   animation: modePulse 2.4s ease-in-out infinite;
   text-shadow: 0 0 12px currentColor;
 }
-body.potato-mode.fx-hit .mode,
-body.potato-mode.fx-hit #banner {
+body.adcs-swag.fx-hit .mode,
+body.adcs-swag.fx-hit #banner {
   animation: hitPulse 0.35s ease-in-out infinite alternate;
 }
-body.potato-mode.fx-mtq #banner {
+body.adcs-swag.fx-mtq #banner {
   border-color: #c77dff;
   box-shadow: 0 0 22px rgba(170, 80, 255, 0.22);
 }
@@ -204,6 +204,9 @@ body.potato-mode.fx-mtq #banner {
 }
 .callout-layer {
   pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
 }
 .callout {
   padding: 5px 9px;
@@ -248,7 +251,7 @@ body.potato-mode.fx-mtq #banner {
   font-size: 12px;
   color: #e8f1ff;
 }
-body.potato-mode .bar i {
+body.adcs-swag .bar i {
   background: linear-gradient(90deg, #ff6bcb, #7df9ff, #80ed99);
   background-size: 200% 100%;
   animation: gaugeShimmer 1.6s linear infinite;
