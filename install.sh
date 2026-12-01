@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Idempotent Isaac Sim 4.5 + ADCS demo install for a clean Ubuntu RTX box
 # (Vast / RunPod / Lambda / local). Does not open a GUI wizard.
+#
+# Two Pythons on purpose:
+#   uv sync            → repo .venv  (fallback / tests / record; .python-version)
+#   .venv-isaac + pip  → Isaac Sim 4.5's own CPython 3.10 (isaacsim is not a uv dep)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,7 +22,22 @@ die() { printf '\033[1;31m[install]\033[0m %s\n' "$*" >&2; exit 1; }
 
 need_cmd() { command -v "$1" >/dev/null 2>&1 || die "comando não encontrado: $1"; }
 
-log "ADCS CubeSat 2U — Isaac Sim ${ISAAC_SIM_VERSION} (Python 3.10)"
+ensure_uv() {
+  if command -v uv >/dev/null 2>&1; then
+    return 0
+  fi
+  if [[ -x "${HOME}/.local/bin/uv" ]]; then
+    export PATH="${HOME}/.local/bin:${PATH}"
+    return 0
+  fi
+  log "instalando uv (https://astral.sh/uv)"
+  need_cmd curl
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="${HOME}/.cargo/bin:${HOME}/.local/bin:${PATH}"
+  command -v uv >/dev/null 2>&1 || die "uv não encontrado no PATH após a instalação"
+}
+
+log "ADCS CubeSat 2U — Isaac Sim ${ISAAC_SIM_VERSION} (Python 3.10 próprio) + uv (repo)"
 log "pasta: $ROOT"
 
 if command -v nvidia-smi >/dev/null 2>&1; then
@@ -39,48 +58,69 @@ if [[ -n "${avail_gb}" && "${avail_gb}" -lt 35 ]]; then
   warn "disco livre ~${avail_gb} GB — Isaac Sim + cache quer ~40 GB. Continuando mesmo assim."
 fi
 
-PY=""
+ensure_uv
+log "uv $(uv --version)"
+
+log "uv sync — Python $(tr -d '[:space:]' < "$ROOT/.python-version") (fallback, testes, record)"
+if ! uv sync; then
+  warn "uv sync com bsk falhou — tentando sem Basilisk (PD in-repo)."
+  uv sync --no-install-package bsk
+fi
+
+# Isaac Sim 4.5: its own CPython 3.10. Do not reuse the uv project .venv.
 if [[ -x "${VENV}/bin/python" ]]; then
   PY="${VENV}/bin/python"
-  log "reusando venv $VENV ($("$PY" -c 'import sys; print(sys.version.split()[0])'))"
+  log "reusando Python do Isaac $VENV ($("$PY" -c 'import sys; print(sys.version.split()[0])'))"
 else
-  for cand in python3.10 python3; do
-    if command -v "$cand" >/dev/null 2>&1; then
-      ver="$("$cand" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
-      if [[ "$ver" == "3.10" ]]; then
-        PY="$cand"
-        break
+  log "provisionando CPython 3.10 para Isaac em $VENV (uv python, pip seed)"
+  if uv python install 3.10 && uv venv --python 3.10 --seed "$VENV"; then
+    PY="${VENV}/bin/python"
+  else
+    warn "uv python 3.10 falhou — tentando python3.10 do sistema / deadsnakes."
+    PY_SYS=""
+    for cand in python3.10 python3; do
+      if command -v "$cand" >/dev/null 2>&1; then
+        ver="$("$cand" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+        if [[ "$ver" == "3.10" ]]; then
+          PY_SYS="$cand"
+          break
+        fi
+      fi
+    done
+    if [[ -z "$PY_SYS" ]]; then
+      log "Python 3.10 não encontrado — tentando deadsnakes (Ubuntu)."
+      if command -v apt-get >/dev/null 2>&1; then
+        sudo apt-get update -y
+        sudo apt-get install -y software-properties-common curl
+        sudo add-apt-repository -y ppa:deadsnakes/ppa || true
+        sudo apt-get install -y python3.10 python3.10-venv python3.10-dev
+        PY_SYS=python3.10
+      else
+        die "instale Python 3.10 (Isaac Sim 4.x não roda em 3.11/3.12)."
       fi
     fi
-  done
-  if [[ -z "$PY" ]]; then
-    log "Python 3.10 não encontrado — tentando deadsnakes (Ubuntu)."
-    if command -v apt-get >/dev/null 2>&1; then
-      sudo apt-get update -y
-      sudo apt-get install -y software-properties-common curl
-      sudo add-apt-repository -y ppa:deadsnakes/ppa || true
-      sudo apt-get install -y python3.10 python3.10-venv python3.10-dev
-      PY=python3.10
-    else
-      die "instale Python 3.10 (Isaac Sim 4.x não roda em 3.11/3.12)."
-    fi
+    log "criando venv Isaac $VENV com $PY_SYS"
+    "$PY_SYS" -m venv "$VENV"
+    PY="${VENV}/bin/python"
   fi
-  log "criando venv $VENV com $PY"
-  "$PY" -m venv "$VENV"
-  PY="${VENV}/bin/python"
 fi
 
 need_cmd "$PY"
+isaac_ver="$("$PY" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+if [[ "$isaac_ver" != "3.10" ]]; then
+  die "Isaac Sim 4.5 precisa de Python 3.10 neste venv; achou $isaac_ver em $PY"
+fi
+
 "$PY" -m pip install --upgrade pip wheel setuptools
-log "pip install isaacsim[all,extscache]==${ISAAC_SIM_VERSION}"
+log "pip install isaacsim[all,extscache]==${ISAAC_SIM_VERSION}  (Python do Isaac, não uv)"
 "$PY" -m pip install "isaacsim[all,extscache]==${ISAAC_SIM_VERSION}" --extra-index-url https://pypi.nvidia.com
-log "dependências do demo (numpy/matplotlib/pillow)"
+log "numpy/matplotlib/pillow no Python do Isaac"
 "$PY" -m pip install "numpy>=1.26,<2.3" "matplotlib>=3.8" "pillow>=10.0"
 
 if "$PY" -m pip install "bsk==${BSK_VERSION}"; then
-  log "Basilisk FSW (bsk==${BSK_VERSION}) OK — sunSafePoint + mrpFeedback + rwMotorTorque"
+  log "Basilisk FSW (bsk==${BSK_VERSION}) OK no Python do Isaac — sunSafePoint + mrpFeedback + rwMotorTorque"
 else
-  warn "pip install bsk falhou (numpy/protobuf vs Isaac é o caso típico)."
+  warn "pip install bsk falhou no Python do Isaac (numpy/protobuf vs Isaac é o caso típico)."
   warn "O demo usa o PD in-repo (~80 linhas) automaticamente."
 fi
 
@@ -95,3 +135,4 @@ log "pronto. Próximo passo:"
 log "  ./run_demo.sh"
 log "sem DISPLAY (nuvem):  ./run_demo.sh --livestream"
 log "sem GPU:              ./run_fallback.sh"
+log "testes (uv):          uv run python tests/test_controller.py"

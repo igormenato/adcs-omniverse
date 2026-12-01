@@ -1,0 +1,24 @@
+[project]
+name = "adcs-omniverse"
+version = "0.1.0"
+description = "CubeSat 2U ADCS demo: Isaac Sim 4.5 viewport + numpy/WebGL fallback"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "numpy>=1.26,<2.5",
+    "matplotlib>=3.8",
+    "pillow>=10.0",
+    "bsk==2.12.2",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.uv]
+# Repo Python (fallback, tests, record). Isaac Sim 4.5 keeps its own
+# CPython 3.10 in .venv-isaac and is installed with pip, not this env.
+package = true
