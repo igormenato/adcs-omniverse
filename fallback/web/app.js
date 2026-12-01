@@ -124,6 +124,9 @@ scene.add(new THREE.HemisphereLight(0x6a88bb, 0x060810, 0.09));
 const earthShine = new THREE.DirectionalLight(0x3a6ea8, 0.12);
 earthShine.position.set(-6, -2, -3);
 scene.add(earthShine);
+const rimLight = new THREE.DirectionalLight(0x9bb8e0, 0.32);
+rimLight.position.set(-4, 1, 2);
+scene.add(rimLight);
 
 function glowTexture() {
   const c = document.createElement("canvas");
@@ -447,6 +450,8 @@ function placeSun(sunHat, eclipse) {
   lensflare.visible = eclipse < 0.85;
   earthShine.position.copy(earthGroup.position).normalize().multiplyScalar(8);
   earthShine.intensity = 0.18 + 0.22 * eclipse;
+  rimLight.position.copy(sunHat).multiplyScalar(-5);
+  rimLight.intensity = 0.22 + 0.28 * (1 - lit);
   renderer.toneMappingExposure = 1.12 * (0.55 + 0.45 * lit);
 }
 
@@ -526,7 +531,7 @@ function applyState(s) {
   }
   el("level").textContent = LEVEL_PT[s.torque_level] || s.torque_level || "—";
   el("noise").textContent = s.sensor_noise ? "ON" : "OFF";
-  el("cam").textContent = CAM_PT[s.camera] || s.camera || cameraPreset;
+  el("cam").textContent = CAM_PT[cameraPreset] || cameraPreset;
   if (s.camera && s.camera === pendingCam) pendingCam = null;
   if (s.camera && s.camera !== cameraPreset && pendingCam === null) {
     applyPreset(s.camera, false);
@@ -551,7 +556,7 @@ function applyState(s) {
     b.classList.toggle("on", b.dataset.level === s.torque_level);
   });
   document.querySelectorAll("button[data-cam]").forEach((b) => {
-    b.classList.toggle("on", b.dataset.cam === (s.camera || cameraPreset));
+    b.classList.toggle("on", b.dataset.cam === cameraPreset);
   });
 
   const frac = s.rw_frac || [0, 0, 0];
@@ -618,7 +623,10 @@ window.addEventListener("keydown", (e) => {
     applyPreset("chase", false);
     return;
   }
-  if (PRESET_KEYS[k]) applyPreset(PRESET_KEYS[k]);
+  if (PRESET_KEYS[k]) {
+    autoSunFramed = true;
+    applyPreset(PRESET_KEYS[k]);
+  }
 });
 function releaseTorqueKeys() {
   for (const k of [...held]) {
@@ -656,7 +664,10 @@ document.querySelectorAll("button[data-auto]").forEach((btn) => {
   btn.addEventListener("click", () => postInput({ type: "auto" }));
 });
 document.querySelectorAll("button[data-cam]").forEach((btn) => {
-  btn.addEventListener("click", () => applyPreset(btn.dataset.cam));
+  btn.addEventListener("click", () => {
+    autoSunFramed = true;
+    applyPreset(btn.dataset.cam);
+  });
 });
 document.querySelectorAll("button[data-level]").forEach((btn) => {
   btn.addEventListener("click", () => postInput({ type: "torque_level", level: btn.dataset.level }));
