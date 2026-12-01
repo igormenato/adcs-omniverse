@@ -53,6 +53,33 @@ Sem NVIDIA / para ensaiar o HUD agora:
 ./run_fallback.sh             # http://127.0.0.1:8060/  (numpy + Three.js)
 ```
 
+### Windows 10/11 (PowerShell)
+
+Os scripts `.sh` são Linux. No Windows use os equivalentes `.ps1` (PowerShell 5.1+).
+Para o viewport Isaac: GPU NVIDIA RTX, driver recente e **long paths** habilitado
+(o `install.ps1` habilita via UAC; aceite o prompt e reinicie o terminal). WSL não
+serve para o viewport RTX; use o Windows nativo (WSL só para fallback/testes).
+
+```powershell
+git clone https://github.com/igormenato/adcs-omniverse.git
+cd adcs-omniverse
+powershell -ExecutionPolicy Bypass -File .\install.ps1   # uv + fallback + Isaac 4.5
+.\run_demo.ps1                                           # viewport; D S A / 1-3 T / camera 7-0 / Esc / M
+.\run_fallback.ps1                                       # sem GPU: http://127.0.0.1:8060/
+```
+
+Se a execution policy bloquear os demais scripts:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run_demo.ps1
+powershell -ExecutionPolicy Bypass -File .\run_fallback.ps1
+```
+
+Só o fallback (sem Isaac, ~1 GB): `.\install.ps1 -SkipIsaac`.
+Vídeo/livestream: `.\run_demo.ps1 --record` (precisa de `ffmpeg` no `PATH`) ou
+`.\run_demo.ps1 --livestream`. O livestream usa as mesmas portas TCP 49100 /
+UDP 47998; libere no Windows Firewall.
+
 ## Hardware
 
 | | Isaac Sim 4.x (viewport) | Fallback numpy/WebGL |
@@ -61,7 +88,7 @@ Sem NVIDIA / para ensaiar o HUD agora:
 | Driver | NVIDIA recente (produção, com OpenGL/Vulkan) | — |
 | RAM | **~32 GB** recomendado | 4 GB chega |
 | Disco | SSD, **~40 GB** livres (wheels + shader cache) | < 1 GB |
-| CPU / OS | x86_64, Ubuntu 22.04+ (GLIBC ≥ 2.35) | `uv` + Python **3.10** (`.python-version`) |
+| CPU / OS | x86_64, Ubuntu 22.04+ (GLIBC ≥ 2.35) ou Windows 10/11 | `uv` + Python **3.10** (`.python-version`) |
 
 Isaac Sim **4.x exige Python 3.10** (3.11 é Isaac 5.x). Esse Python é o do Isaac (`.venv-isaac`, pip `isaacsim`). O `uv` gerencia **outro** ambiente — fallback, testes e `record` — pinado em `.python-version` / `uv.lock`. Não misture `uv run` com o viewport.
 
