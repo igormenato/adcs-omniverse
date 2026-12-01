@@ -1,11 +1,11 @@
-"""Keyboard: 1/2/3 +axes, 4/5/6 −axes, T random tumble. Shared with the web HUD."""
+"""Keyboard map shared conceptually with the web HUD (`adcs_sim.commands`)."""
 
 from __future__ import annotations
 
 from typing import Callable
 
 
-def bind_carb_keyboard(on_key: Callable[[str, bool], None], on_tumble: Callable[[], None]) -> object | None:
+def bind_carb_keyboard(on_key: Callable[[str, bool], None]) -> object | None:
     """Subscribe to Isaac/Kit keyboard. Returns subscription or None."""
     try:
         import carb.input
@@ -17,31 +17,62 @@ def bind_carb_keyboard(on_key: Callable[[str, bool], None], on_tumble: Callable[
     app_window = omni.appwindow.get_default_app_window()
     keyboard = app_window.get_keyboard()
     input_iface = carb.input.acquire_input_interface()
+    ki = carb.input.KeyboardInput
 
-    key_names = {
-        carb.input.KeyboardInput.KEY_1: "1",
-        carb.input.KeyboardInput.KEY_2: "2",
-        carb.input.KeyboardInput.KEY_3: "3",
-        carb.input.KeyboardInput.KEY_4: "4",
-        carb.input.KeyboardInput.KEY_5: "5",
-        carb.input.KeyboardInput.KEY_6: "6",
-        carb.input.KeyboardInput.NUMPAD_1: "1",
-        carb.input.KeyboardInput.NUMPAD_2: "2",
-        carb.input.KeyboardInput.NUMPAD_3: "3",
-        carb.input.KeyboardInput.NUMPAD_4: "4",
-        carb.input.KeyboardInput.NUMPAD_5: "5",
-        carb.input.KeyboardInput.NUMPAD_6: "6",
-    }
+    def add(mapping: dict[object, str], attr: str, name: str) -> None:
+        key = getattr(ki, attr, None)
+        if key is not None:
+            mapping[key] = name
+
+    key_names: dict[object, str] = {}
+    for attr, name in (
+        ("KEY_1", "1"),
+        ("KEY_2", "2"),
+        ("KEY_3", "3"),
+        ("KEY_4", "4"),
+        ("KEY_5", "5"),
+        ("KEY_6", "6"),
+        ("KEY_7", "7"),
+        ("KEY_8", "8"),
+        ("KEY_9", "9"),
+        ("KEY_0", "0"),
+        ("NUMPAD_1", "1"),
+        ("NUMPAD_2", "2"),
+        ("NUMPAD_3", "3"),
+        ("NUMPAD_4", "4"),
+        ("NUMPAD_5", "5"),
+        ("NUMPAD_6", "6"),
+        ("NUMPAD_7", "7"),
+        ("NUMPAD_8", "8"),
+        ("NUMPAD_9", "9"),
+        ("NUMPAD_0", "0"),
+        ("A", "a"),
+        ("C", "c"),
+        ("D", "d"),
+        ("H", "h"),
+        ("I", "i"),
+        ("N", "n"),
+        ("P", "p"),
+        ("R", "r"),
+        ("S", "s"),
+        ("T", "t"),
+        ("W", "w"),
+        ("LEFT_BRACKET", "["),
+        ("RIGHT_BRACKET", "]"),
+        ("MINUS", "-"),
+        ("EQUALS", "="),
+        ("ADD", "="),
+        ("SUBTRACT", "-"),
+        ("ESCAPE", "escape"),
+        ("X", "x"),
+    ):
+        add(key_names, attr, name)
 
     def handler(event, *args, **kwargs):
         del args, kwargs
         pressed = event.type == carb.input.KeyboardEventType.KEY_PRESS
         released = event.type == carb.input.KeyboardEventType.KEY_RELEASE
         if not (pressed or released):
-            return True
-        if event.input in (carb.input.KeyboardInput.T,):
-            if pressed:
-                on_tumble()
             return True
         name = key_names.get(event.input)
         if name:

@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 from adcs_sim.constants import CubeSat2U, Mode
+from adcs_sim.math_so3 import normalize
 from adcs_sim.sensors import SensorSample
 
 
@@ -41,10 +42,14 @@ class BasiliskFswController:
         self.ssp.sunAxisSpinRate = 0.0
 
         # CubeSat-scale MRP PD (Basilisk textbook gains assume a much larger I).
+        self._k_acquire = 0.018
+        self._p_acquire = 0.012
+        self._k_hold = 0.028
+        self._p_hold = 0.016
         self.mrp = mrpFeedback.mrpFeedback()
         self.mrp.ModelTag = "mrpFeedback"
-        self.mrp.K = 0.018
-        self.mrp.P = 0.012
+        self.mrp.K = self._k_acquire
+        self.mrp.P = self._p_acquire
         self.mrp.Ki = -1.0
         self.mrp.integralLimit = 0.1
 
@@ -91,21 +96,57 @@ class BasiliskFswController:
     def reset(self) -> None:
         return
 
-    def compute(self, mode: Mode, sensors: SensorSample, rw_omega: np.ndarray) -> np.ndarray:
+    def compute(
+        self,
+        mode: Mode,
+        sensors: SensorSample,
+        rw_omega: np.ndarray,
+        ref: object | None = None,
+    ) -> np.ndarray:
         messaging = self._messaging
         imu = messaging.NavAttMsgPayload()
-        # sunSafePoint builds σ_BR from the sun vector; IMU is used for body rates.
+        # sunSafePoint builds σ_BR from the commanded body vector vs measured.
         imu.sigma_BN = [0.0, 0.0, 0.0]
         imu.omega_BN_B = np.asarray(sensors.omega_b, dtype=float).reshape(3).tolist()
         imu.vehSunPntBdy = np.asarray(sensors.sun_b, dtype=float).reshape(3).tolist()
         self.imu_msg.write(imu)
 
+        cmd = getattr(ref, "omega_cmd", None)
+        omega_cmd = np.zeros(3) if cmd is None else np.asarray(cmd, dtype=float).reshape(3)
         sun = messaging.NavAttMsgPayload()
         if mode is Mode.DETUMBLE:
             # Zero pointing error → sunSafePoint + mrpFeedback become rate damping.
             sun.vehSunPntBdy = self.vehicle.sun_body_cmd.tolist()
-        else:
+            self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
+            self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
+            self.mrp.K = self._k_acquire
+            self.mrp.P = self._p_acquire
+        elif mode is Mode.RATE_HOLD:
+            sun.vehSunPntBdy = self.vehicle.sun_body_cmd.tolist()
+            self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
+            self.ssp.omega_RN_B = omega_cmd.tolist()
+            self.mrp.K = self._k_acquire
+            self.mrp.P = self._p_hold
+        elif mode is Mode.NADIR:
+            sun.vehSunPntBdy = normalize(sensors.nadir_b).tolist()
+            self.ssp.sHatBdyCmd = self.vehicle.nadir_body_cmd.tolist()
+            self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
+            self.mrp.K = self._k_acquire
+            self.mrp.P = self._p_acquire
+        elif mode is Mode.SUN_HOLD:
             sun.vehSunPntBdy = np.asarray(sensors.sun_b, dtype=float).reshape(3).tolist()
+            self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
+            self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
+            self.mrp.K = self._k_hold
+            self.mrp.P = self._p_hold
+        elif mode is Mode.SUN_POINT:
+            sun.vehSunPntBdy = np.asarray(sensors.sun_b, dtype=float).reshape(3).tolist()
+            self.ssp.sHatBdyCmd = self.vehicle.sun_body_cmd.tolist()
+            self.ssp.omega_RN_B = [0.0, 0.0, 0.0]
+            self.mrp.K = self._k_acquire
+            self.mrp.P = self._p_acquire
+        else:
+            raise ValueError(f"unhandled mode {mode}")
         sun.omega_BN_B = imu.omega_BN_B
         self.sun_msg.write(sun)
 

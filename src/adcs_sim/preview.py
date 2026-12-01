@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from adcs_sim.hud_copy import mode_badge
 from adcs_sim.math_so3 import dcm_nb
 from adcs_sim.telemetry import Frame
 
@@ -88,7 +89,10 @@ def _draw_frame(fig, fr: Frame, earth: np.ndarray, azim: float) -> None:
         pass
     ax.view_init(elev=18, azim=azim)
     ax.set_axis_off()
-    mode = "DETUMBLING" if fr.mode == "DETUMBLE" else "APONTAMENTO SOLAR"
+    try:
+        mode = mode_badge(fr.mode)
+    except Exception:
+        mode = fr.mode
     fig.text(0.03, 0.94, "ADCS CubeSat 2U  ·  LEO 500 km", color="#e8f1ff", fontsize=17, weight="bold")
     fig.text(
         0.03,
@@ -137,9 +141,9 @@ def save_hud_strip(frames: list[Frame], out_dir: Path) -> Path:
     fig, ax = plt.subplots(figsize=(12.8, 3.2), facecolor="#070b16")
     ax.set_facecolor("#0b1020")
     ax.plot(t, w, color="#74c0fc", lw=2.0, label="|ω| °/s")
-    ax.plot(t, e, color="#ffd43b", lw=2.0, label="erro solar °")
-    ax.axvline(30.0, color="#80ed99", ls="--", lw=1.2, label="início apontamento")
-    ax.axvline(48.0, color="#ff922b", ls="--", lw=1.2, label="tumble scriptado")
+    ax.plot(t, e, color="#ffd43b", lw=2.0, label="erro solar · sun err °")
+    ax.axvline(30.0, color="#80ed99", ls="--", lw=1.2, label="sun-point auto")
+    ax.axvline(48.0, color="#ff922b", ls="--", lw=1.2, label="tumble scriptado · scripted")
     ax.set_xlabel("t (s)", color="#d7e7ff")
     ax.tick_params(colors="#d7e7ff")
     ax.legend(facecolor="#10182a", edgecolor="#2a3b55", labelcolor="#d7e7ff")

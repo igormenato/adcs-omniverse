@@ -8,8 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
-from adcs_sim.constants import Mode
-from adcs_sim.math_so3 import dcm_bn, rotate_n_to_b
+from adcs_sim.constants import Mode, ModeSource, RW_RPM_MAX
+from adcs_sim.hud_copy import mode_badge, source_badge
+from adcs_sim.math_so3 import angle_between, dcm_bn, normalize, rotate_n_to_b
 
 
 @dataclass
@@ -28,12 +29,45 @@ class Frame:
     tau_rw: list[float]
     omega_norm_dps: float
     user_active: bool
+    nadir_err_deg: float = 0.0
+    pointing_err_deg: float = 0.0
+    rw_frac: list[float] | None = None
+    rw_sat: list[bool] | None = None
+    rw_u_mnm: list[float] | None = None
+    sensor_noise: bool = True
+    mode_source: str = "auto"
+    paused: bool = False
+    torque_level: str = "med"
+    camera: str = "chase"
+    omega_cmd_dps: list[float] | None = None
+    held: list[float] | None = None
+    held_axes: list[str] | None = None
+    mode_label: str = ""
+    source_label: str = ""
+    rw_any_sat: bool = False
 
 
 def sun_error_deg(q: np.ndarray, sun_eci: np.ndarray, sun_cmd: np.ndarray) -> float:
     sun_b = rotate_n_to_b(q, sun_eci)
-    c = float(np.clip(np.dot(sun_b / (np.linalg.norm(sun_b) + 1e-15), sun_cmd), -1.0, 1.0))
-    return float(np.degrees(np.arccos(c)))
+    return float(np.degrees(angle_between(sun_b, sun_cmd)))
+
+
+def nadir_error_deg(q: np.ndarray, r_eci: np.ndarray, nadir_cmd: np.ndarray) -> float:
+    nadir_n = -normalize(np.asarray(r_eci, dtype=float))
+    nadir_b = rotate_n_to_b(q, nadir_n)
+    return float(np.degrees(angle_between(nadir_b, nadir_cmd)))
+
+
+def pointing_error_deg(mode: Mode, sun_err: float, nadir_err: float, omega_err_dps: float) -> float:
+    if mode is Mode.NADIR:
+        return nadir_err
+    if mode is Mode.RATE_HOLD:
+        return omega_err_dps
+    if mode is Mode.DETUMBLE:
+        return omega_err_dps
+    if mode in (Mode.SUN_POINT, Mode.SUN_HOLD):
+        return sun_err
+    raise ValueError(f"unhandled mode {mode}")
 
 
 def make_frame(
@@ -50,16 +84,38 @@ def make_frame(
     tau_user: np.ndarray,
     tau_rw: np.ndarray,
     user_active: bool,
+    nadir_cmd: np.ndarray | None = None,
+    rw_u: np.ndarray | None = None,
+    rw_sat: np.ndarray | None = None,
+    sensor_noise: bool = True,
+    mode_source: ModeSource | str = ModeSource.AUTO,
+    paused: bool = False,
+    torque_level: str = "med",
+    camera: str = "chase",
+    omega_cmd: np.ndarray | None = None,
+    held: np.ndarray | None = None,
+    held_axes: list[str] | None = None,
+    rpm_max: float = RW_RPM_MAX,
 ) -> Frame:
     cbn = dcm_bn(q)
+    sun_err = sun_error_deg(q, sun_eci, sun_cmd)
+    n_cmd = np.array([0.0, 0.0, -1.0]) if nadir_cmd is None else np.asarray(nadir_cmd, dtype=float)
+    nadir_err = nadir_error_deg(q, r_eci, n_cmd)
+    rpm = np.asarray(rw_rpm, dtype=float).reshape(3)
+    frac = (np.abs(rpm) / max(float(rpm_max), 1.0)).tolist()
+    sat = [False, False, False] if rw_sat is None else [bool(x) for x in np.asarray(rw_sat).reshape(3)]
+    w_cmd = np.zeros(3) if omega_cmd is None else np.asarray(omega_cmd, dtype=float).reshape(3)
+    omega_err = float(np.linalg.norm(np.degrees(omega) - np.degrees(w_cmd)))
+    src = mode_source if isinstance(mode_source, ModeSource) else ModeSource(mode_source)
+    u = np.zeros(3) if rw_u is None else np.asarray(rw_u, dtype=float).reshape(3)
     return Frame(
         t=float(t),
         mode=mode.value,
         engine=engine,
         q=np.asarray(q, dtype=float).reshape(4).tolist(),
         omega_dps=np.degrees(omega).tolist(),
-        rw_rpm=np.asarray(rw_rpm, dtype=float).reshape(3).tolist(),
-        sun_err_deg=sun_error_deg(q, sun_eci, sun_cmd),
+        rw_rpm=rpm.tolist(),
+        sun_err_deg=sun_err,
         sun_b=(cbn @ sun_eci).tolist(),
         b_b=(cbn @ b_eci).tolist(),
         r_eci_km=(np.asarray(r_eci) / 1000.0).tolist(),
@@ -67,6 +123,22 @@ def make_frame(
         tau_rw=np.asarray(tau_rw, dtype=float).reshape(3).tolist(),
         omega_norm_dps=float(np.linalg.norm(np.degrees(omega))),
         user_active=bool(user_active),
+        nadir_err_deg=nadir_err,
+        pointing_err_deg=pointing_error_deg(mode, sun_err, nadir_err, omega_err),
+        rw_frac=frac,
+        rw_sat=sat,
+        rw_u_mnm=(u * 1e3).tolist(),
+        sensor_noise=bool(sensor_noise),
+        mode_source=src.value,
+        paused=bool(paused),
+        torque_level=torque_level,
+        camera=camera,
+        omega_cmd_dps=np.degrees(w_cmd).tolist(),
+        held=None if held is None else np.asarray(held, dtype=float).reshape(3).tolist(),
+        held_axes=list(held_axes or []),
+        mode_label=mode_badge(mode),
+        source_label=source_badge(src),
+        rw_any_sat=bool(any(sat) or max(frac) >= 0.92),
     )
 
 
@@ -89,12 +161,17 @@ def dump_csv(frames: list[Frame], path: Path) -> None:
         "rpm_y",
         "rpm_z",
         "sun_err_deg",
+        "nadir_err_deg",
         "tau_user_x",
         "tau_user_y",
         "tau_user_z",
+        "rw_sat",
+        "noise",
     ]
     lines = [",".join(cols)]
     for f in frames:
+        sat = 1 if f.rw_any_sat else 0
+        noise = 1 if f.sensor_noise else 0
         lines.append(
             ",".join(
                 [
@@ -108,9 +185,12 @@ def dump_csv(frames: list[Frame], path: Path) -> None:
                     f"{f.rw_rpm[1]:.2f}",
                     f"{f.rw_rpm[2]:.2f}",
                     f"{f.sun_err_deg:.3f}",
+                    f"{f.nadir_err_deg:.3f}",
                     f"{f.tau_user[0]:.5f}",
                     f"{f.tau_user[1]:.5f}",
                     f"{f.tau_user[2]:.5f}",
+                    str(sat),
+                    str(noise),
                 ]
             )
         )

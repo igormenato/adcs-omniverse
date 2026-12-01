@@ -32,6 +32,29 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _apply_camera(stage, preset_id: str) -> None:
+    # Kit viewport APIs exist only after SimulationApp; keep this helper lazy.
+    from pxr import Gf, UsdGeom
+
+    from adcs_sim.camera import preset_by_id
+
+    preset = preset_by_id(preset_id)
+    eye = list(preset.eye)
+    target = list(preset.target)
+    try:
+        from isaacsim.core.utils.viewports import set_camera_view
+
+        set_camera_view(eye=eye, target=target, camera_prim_path="/OmniverseKit_Persp")
+        return
+    except Exception:
+        pass
+    try:
+        cam = UsdGeom.Camera.Define(stage, "/World/Camera")
+        cam.AddTranslateOp().Set(Gf.Vec3d(*eye))
+    except Exception:
+        pass
+
+
 def main() -> int:
     args = parse_args()
     if args.livestream:
@@ -81,9 +104,11 @@ def main() -> int:
                     continue
 
     import omni.usd
-    from pxr import Gf, UsdGeom
 
+    from adcs_sim.camera import DEFAULT_PRESET
+    from adcs_sim.commands import handle_key
     from adcs_sim.constants import DemoConfig
+    from adcs_sim.hud_copy import keys_help_line
     from adcs_sim.simulation import AdcsSimulation
     from isaac.input_map import bind_carb_keyboard
     from isaac.overlay import TelemetryHud
@@ -95,7 +120,7 @@ def main() -> int:
     )
     sim = AdcsSimulation(cfg)
     print(f"[adcs] FSW: {sim.engine_label}")
-    print("[adcs] Teclas: 1/2/3 = τ+  ·  4/5/6 = τ−  ·  T = tumble aleatório")
+    print(f"[adcs] {keys_help_line()}")
 
     ctx = omni.usd.get_context()
     ctx.new_stage()
@@ -109,30 +134,21 @@ def main() -> int:
     except Exception:
         pass
 
-    # Close chase camera so the 2U body is large on a classroom projector.
-    try:
-        from isaacsim.core.utils.viewports import set_camera_view
+    def apply_cam(preset_id: str) -> None:
+        sim.set_camera_preset(preset_id)
+        _apply_camera(stage, preset_id)
 
-        set_camera_view(eye=[1.15, 0.72, 0.55], target=[0.0, 0.0, 0.0], camera_prim_path="/OmniverseKit_Persp")
-    except Exception:
-        try:
-            cam = UsdGeom.Camera.Define(stage, "/World/Camera")
-            cam.AddTranslateOp().Set(Gf.Vec3d(1.15, 0.72, 0.55))
-        except Exception:
-            pass
-
-    def on_axis(axis: int, sign: float) -> None:
-        sim.user.set_held_axis(axis, sign)
-
-    def on_tumble() -> None:
-        sim.user.request_tumble(sim.rng)
-        print("[adcs] TUMBLE aleatório aplicado")
+    apply_cam(DEFAULT_PRESET)
 
     def on_key(name: str, pressed: bool) -> None:
-        sim.user.apply_key(name, pressed)
+        result = handle_key(sim, name, pressed)
+        if result.camera:
+            apply_cam(result.camera)
+        if result.note:
+            print(f"[adcs] {result.note}")
 
-    hud = TelemetryHud(on_axis, on_tumble)
-    bind_carb_keyboard(on_key, on_tumble)
+    hud = TelemetryHud(sim, apply_cam)
+    bind_carb_keyboard(on_key)
 
     # Physics at 100 Hz; render every N steps so the viewport stays smooth.
     render_every = 5

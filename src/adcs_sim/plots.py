@@ -38,6 +38,14 @@ def save_telemetry_plots(frames: list[Frame], out_dir: Path) -> list[Path]:
     )
     colors = ["#ff6b6b", "#51cf66", "#74c0fc"]
 
+    mode_colors = {
+        "DETUMBLE": "#1b3a4a",
+        "SUN_POINT": "#14331f",
+        "SUN_HOLD": "#3a2f0a",
+        "RATE_HOLD": "#2a1635",
+        "NADIR": "#0f1f3a",
+    }
+
     def _mode_bands(ax):
         switches = [0]
         for i in range(1, len(mode)):
@@ -45,15 +53,15 @@ def save_telemetry_plots(frames: list[Frame], out_dir: Path) -> list[Path]:
                 switches.append(i)
         switches.append(len(mode) - 1)
         for a, b in zip(switches, switches[1:]):
-            color = "#1b3a4a" if mode[a] == "DETUMBLE" else "#14331f"
+            color = mode_colors.get(mode[a], "#14331f")
             ax.axvspan(t[a], t[b], color=color, alpha=0.55, lw=0)
 
     fig, axes = plt.subplots(4, 1, figsize=(12.5, 10.5), sharex=True)
     titles = [
-        "Velocidade angular ω (graus/s)",
-        "Rodas de reação (RPM)",
-        "Erro de apontamento solar (graus)",
-        "Torque de distúrbio do usuário (mN·m)",
+        "ω  (°/s)  ·  body rate",
+        "Rodas · Wheels (RPM)",
+        "Erro solar · Sun error (°)",
+        "Distúrbio τ · Disturbance (mN·m)",
     ]
     series = [
         (omega, ["ωx", "ωy", "ωz"], 1.0),
@@ -68,8 +76,8 @@ def save_telemetry_plots(frames: list[Frame], out_dir: Path) -> list[Path]:
         ax.set_ylabel(title)
         ax.grid(True, alpha=0.35)
         ax.legend(loc="upper right", facecolor="#10182a", edgecolor="#2a3b55")
-    axes[-1].set_xlabel("Tempo (s)")
-    axes[0].set_title("ADCS CubeSat 2U — telemetria (detumble → apontamento solar)")
+    axes[-1].set_xlabel("Tempo · Time (s)")
+    axes[0].set_title("ADCS CubeSat 2U — telemetria · telemetry")
     fig.tight_layout()
     path = out_dir / "telemetry_overview.png"
     fig.savefig(path, dpi=140)

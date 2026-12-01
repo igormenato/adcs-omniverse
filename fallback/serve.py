@@ -15,7 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from adcs_sim.commands import apply_input
 from adcs_sim.constants import DemoConfig
+from adcs_sim.hud_copy import keys_help_line
 from adcs_sim.mesh import mesh_info
 from adcs_sim.simulation import AdcsSimulation
 from adcs_sim.telemetry import dump_json
@@ -61,15 +63,7 @@ class SimServer:
 
     def handle_input(self, data: dict) -> None:
         with self.lock:
-            kind = data.get("type")
-            if kind == "key":
-                self.sim.user.apply_key(str(data.get("key", "")), bool(data.get("pressed")))
-            elif kind == "axis":
-                self.sim.user.set_held_axis(int(data.get("axis", 0)), float(data.get("sign", 0)))
-            elif kind == "tumble":
-                self.sim.user.request_tumble(self.sim.rng)
-            elif kind == "release":
-                self.sim.user.held[:] = 0.0
+            apply_input(self.sim, data)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -166,7 +160,7 @@ def main() -> int:
     sim.start()
     print(f"[adcs] FSW: {sim.sim.engine_label}")
     print(f"[adcs] Abrir http://{args.host}:{args.port}/")
-    print("[adcs] Teclas: 1/2/3 τ+   4/5/6 τ−   T tumble")
+    print(f"[adcs] {keys_help_line()}")
     httpd = ThreadingHTTPServer((args.host, args.port), partial(Handler, sim=sim))
     try:
         httpd.serve_forever()

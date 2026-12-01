@@ -1,4 +1,4 @@
-"""Vehicle, orbit, actuator, and demo constants."""
+"""Vehicle, orbit, actuator, demo, and mode constants."""
 
 from __future__ import annotations
 
@@ -11,6 +11,14 @@ import numpy as np
 class Mode(str, Enum):
     DETUMBLE = "DETUMBLE"
     SUN_POINT = "SUN_POINT"
+    SUN_HOLD = "SUN_HOLD"
+    RATE_HOLD = "RATE_HOLD"
+    NADIR = "NADIR"
+
+
+class ModeSource(str, Enum):
+    AUTO = "auto"
+    MANUAL = "manual"
 
 
 # --- Earth / orbit ---
@@ -42,15 +50,23 @@ RW_INERTIA = 1.5e-5  # kg m^2
 RW_U_MAX = 3.0e-3  # N·m
 RW_RPM_MAX = 6000.0
 RW_GS = np.eye(3)
+RW_SAT_FRAC = 0.92  # HUD / flag threshold vs mechanical stop
 
 # Residual dipole (A·m^2) — cheap disturbance
 RESIDUAL_DIPOLE_B = np.array([0.04, -0.02, 0.01], dtype=float)
 
-# Sun face: body +Z
+# Sun face: body +Z. Nadir lite: body −Z toward Earth.
 SUN_BODY_CMD = np.array([0.0, 0.0, 1.0], dtype=float)
+NADIR_BODY_CMD = np.array([0.0, 0.0, -1.0], dtype=float)
 
-# Interactive disturbance (class highlight)
-USER_TORQUE_NM = 8.0e-3  # sustained while key held
+# Interactive disturbance (class highlight). Levels are hold-to-apply body torque.
+USER_TORQUE_NM = 8.0e-3
+TORQUE_LEVELS = {
+    "light": 4.0e-3,
+    "med": 8.0e-3,
+    "hard": 16.0e-3,
+}
+TORQUE_LEVEL_ORDER = ("light", "med", "hard")
 TUMBLE_IMPULSE_DPS = 18.0  # random delta-omega on T
 
 # Timing
@@ -71,6 +87,7 @@ class CubeSat2U:
     rw_gs: np.ndarray = field(default_factory=lambda: RW_GS.copy())
     residual_dipole_b: np.ndarray = field(default_factory=lambda: RESIDUAL_DIPOLE_B.copy())
     sun_body_cmd: np.ndarray = field(default_factory=lambda: SUN_BODY_CMD.copy())
+    nadir_body_cmd: np.ndarray = field(default_factory=lambda: NADIR_BODY_CMD.copy())
 
 
 @dataclass
@@ -85,3 +102,4 @@ class DemoConfig:
     engine: str = "auto"  # auto | bsk | pd
     scripted_tumble_s: float | None = 48.0
     sensor_noise: bool = True
+    auto_modes: bool = True

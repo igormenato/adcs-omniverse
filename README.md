@@ -1,6 +1,6 @@
 # ADCS CubeSat 2U — Isaac Sim / Omniverse
 
-Simulação **apresentável** de um CubeSat 2U em LEO (~500 km) com malha fechada de ADCS: **detumble → apontamento solar**, só **3 rodas de reação**, e um **distúrbio interativo** (teclas 1–6 / T) para a aula.
+Simulação **apresentável** de um CubeSat 2U em LEO (~500 km) com malha fechada de ADCS: **detumble → apontamento solar / hold / rate hold / nadir lite**, só **3 rodas de reação**, HUD PT+EN, e um **distúrbio interativo** (teclas 1–6 / T, nível de torque) para a aula.
 
 ![HUD WebGL — CubeSat 2U, Terra, vetores e telemetria](docs/media/webgl_hud.png)
 
@@ -25,7 +25,7 @@ Ubuntu limpo + driver NVIDIA + GPU. Isaac **não** precisa vir pré-instalado.
 git clone https://github.com/igormenato/adcs-omniverse.git
 cd adcs-omniverse
 ./install.sh          # uv sync + Isaac Sim 4.5.0 (Python 3.10 próprio) + bsk 2.12.2
-./run_demo.sh         # abre o viewport; detumble 30 s → Sol; teclas 1–6 e T
+./run_demo.sh         # viewport; auto 30 s detumble → Sol; D S H R N A / 1–6 T / câmera 7–0
 ```
 
 Versões pinadas: **Python 3.10** (`.python-version` + `uv.lock`), **Isaac Sim 4.5.0** (CPython 3.10 **dele**, em `.venv-isaac`), **bsk==2.12.2**. EULA: o script exporta `OMNI_KIT_ACCEPT_EULA=YES`.
@@ -56,31 +56,53 @@ Isaac Sim **4.x exige Python 3.10** (3.11 é Isaac 5.x). Esse Python é o do Isa
 
 ## O que a demo faz
 
+Sequência **auto** (tecla `A` retoma):
+
 1. **0–30 s — DETUMBLING.** Rate-damping nas 3 RWs. O CubeSat começa girando (~20 °/s).
 2. **30 s+ — APONTAMENTO SOLAR.** Face dourada **+Z** alinha com o Sol. PD/MRP nas mesmas rodas.
-3. **Destaque da aula — distúrbio.** Segure `1`/`2`/`3` (eixo +X/Y/Z) ou `4`/`5`/`6` (−). `T` aplica um tumble aleatório. A seta **laranja** é o torque do usuário; o ADCS rejeita em malha fechada (no detumble mata ω; no sun-point recupera o ângulo).
+
+Modos **manuais** (teclado ou botões no HUD — Isaac e WebGL iguais):
+
+| Modo | Tecla | O que faz |
+|---|---|---|
+| Detumble | `D` | Amortece ω → 0 |
+| Sun-point | `S` | +Z ao Sol (aquisição) |
+| Sun-point hold | `H` | Hold solar mais firme (ganhos maiores) |
+| Rate hold | `R` | Captura ω atual e segura |
+| Nadir lite | `N` | −Z para a Terra (apontamento reduzido, sem yaw) |
+| Auto | `A` | Volta à sequência 30 s → Sol |
+
+3. **Destaque da aula — distúrbio.** Segure `1`/`2`/`3` (+X/Y/Z) ou `4`/`5`/`6` (−). `T` tumble aleatório. `[` `]` mudam o nível (leve / médio / forte). Pulso +Y no HUD. A seta **laranja** é o torque; o ADCS rejeita em malha fechada. Banner avisa distúrbio e **saturação de RW** (sem magnetorquer não há dump — `W` é reset de demo).
 
 Há um tumble **scriptado em t ≈ 48 s** no replay gravado, para o vídeo mesmo sem teclado.
 
-### Teclas
+### Teclas (Isaac = WebGL)
 
 | Tecla | Ação |
 |---|---|
+| `D` `S` `H` `R` `N` `A` | Modos (acima) |
 | `1` `2` `3` | Torque sustentado +X +Y +Z (corpo) enquanto segura |
 | `4` `5` `6` | Idem, sentido contrário |
 | `T` | Impulso de tumble aleatório (~18 °/s) |
+| `[` `]` | Nível de distúrbio leve / médio / forte |
+| `I` | Liga/desliga ruído de sensores |
+| `C` / `7` `8` `9` `0` | Cicla câmera · chase / perfil / limbo / wide (`sun` no HUD) |
+| `P` | Pausa a física |
+| `W` | Reset das rodas (demo; não é dump com MTQ) |
+| `Esc` / `X` | Reset da sim (volta ao detumble auto) |
 | Botões no overlay | Igual às teclas |
 
-Vetores na cena: **RGB = eixos do corpo**, amarelo = Sol (CSS), magenta = **B**, ciano = **ω**, laranja = **τ usuário**. Overlay: ω, RPM das rodas, erro solar, modo, FSW.
+Vetores na cena: **RGB = eixos do corpo**, amarelo = Sol (CSS), magenta = **B**, ciano = **ω**, laranja = **τ usuário**. HUD desenhado PT+EN: modo, |ω|, erro solar/nadir, barras de RPM com saturação, ruído, câmera, distúrbio.
 
 ## O que falar em aula (2–3 min)
 
 1. “CubeSat 2U em LEO a 500 km; a Terra está no fundo com tamanho angular realista — o satélite está no tamanho verdadeiro, a câmera é de chase.”
 2. “ADCS só com três rodas de reação. Começamos em tumble: o modo detumble amortece ω.”
 3. “Aos 30 s mudamos para apontamento solar: o +Z (face dourada / células) vai para o Sol.”
-4. **Highlight:** “Agora eu aplico um torque com a tecla 2 — vejam a seta laranja e as rodas saturando. O controlador rejeita o distúrbio.”
-5. “Sensores típicos de 2U: gyro, magnetômetro, CSS, GPS. FSW: módulos Basilisk (`sunSafePoint`, `mrpFeedback`, `rwMotorTorque`) **sem** a dinâmica do Basilisk — quem integra é o nosso 6DOF / Isaac.”
-6. “Distúrbios ambientais: gradiente de gravidade + dipolo residual. Sem magnetorquer, sem star tracker, sem HIL.”
+4. **Highlight:** “Agora eu aplico um torque com a tecla 2 — vejam a seta laranja e as barras das rodas. Se saturar, o HUD avisa: sem magnetorquer não descarregamos momento.”
+5. “Modos extras sem drama acadêmico: hold solar (`H`), hold de taxa (`R` — eu congelo este tumble), nadir lite (`N`, −Z para a Terra).”
+6. “Sensores típicos de 2U: gyro, magnetômetro, CSS, GPS. `I` liga/desliga o ruído. FSW: módulos Basilisk (`sunSafePoint`, `mrpFeedback`, `rwMotorTorque`) **sem** a dinâmica do Basilisk — quem integra é o nosso 6DOF / Isaac.”
+7. “Distúrbios ambientais: gradiente de gravidade + dipolo residual. Sem magnetorquer, sem star tracker, sem HIL.”
 
 ## Arquitetura (para a pergunta “por que não o 42 / Orekit?”)
 
@@ -166,8 +188,11 @@ install.sh  run_demo.sh  run_fallback.sh
 isaac/run_adcs_demo.py     # entry Isaac 4.x (SimulationApp primeiro)
 src/adcs_sim/              # 6DOF, sensores, RWs, FSW factory
 src/adcs_sim/controller_bsk.py   # só FSW Basilisk
-src/adcs_sim/controller_pd.py    # PD in-repo
-fallback/serve.py web/     # HUD PT + Three.js
+src/adcs_sim/controller_pd.py    # PD in-repo (5 modos)
+src/adcs_sim/commands.py         # teclado/HUD compartilhado Isaac = WebGL
+src/adcs_sim/hud_copy.py         # strings PT+EN
+src/adcs_sim/camera.py           # presets chase/perfil/limbo/sol/wide
+fallback/serve.py web/     # HUD PT+EN + Three.js
 assets/cubesat.*           # drop-in do CAD real (USD > glTF > OBJ > FBX)
 assets/textures/           # Terra (Blue Marble / three.js)
 assets/CUBESAT.md          # como substituir o placeholder
@@ -178,6 +203,7 @@ assets/CUBESAT.md          # como substituir o placeholder
 ```bash
 uv python install && uv sync   # .python-version → 3.10 (mesmo com downloads=manual)
 uv run python tests/test_controller.py
+uv run python tests/test_modes.py
 uv run python tests/test_dynamics.py
 uv run python tests/test_mesh.py
 ```

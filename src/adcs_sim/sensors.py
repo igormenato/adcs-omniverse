@@ -28,6 +28,7 @@ class SensorSample:
     r_eci: np.ndarray
     v_eci: np.ndarray
     sun_valid: bool
+    nadir_b: np.ndarray
 
 
 class SensorSuite:
@@ -35,6 +36,11 @@ class SensorSuite:
         self.rng = rng
         self.enabled = enabled
         self.gyro_bias = rng.normal(0.0, np.deg2rad(0.15), size=3) if enabled else np.zeros(3)
+
+    def set_enabled(self, enabled: bool) -> None:
+        self.enabled = bool(enabled)
+        if self.enabled and float(np.linalg.norm(self.gyro_bias)) < 1e-12:
+            self.gyro_bias = self.rng.normal(0.0, np.deg2rad(0.15), size=3)
 
     def measure(
         self,
@@ -47,9 +53,19 @@ class SensorSuite:
     ) -> SensorSample:
         sun_b_true = rotate_n_to_b(q, sun_eci)
         b_b_true = rotate_n_to_b(q, b_eci)
+        nadir_true = rotate_n_to_b(q, -normalize(r_eci))
         if not self.enabled:
             css = np.array([max(0.0, float(np.dot(sun_b_true, n))) for n in CSS_FACES])
-            return SensorSample(omega_b.copy(), b_b_true, normalize(sun_b_true), css, r_eci.copy(), v_eci.copy(), True)
+            return SensorSample(
+                omega_b.copy(),
+                b_b_true,
+                normalize(sun_b_true),
+                css,
+                r_eci.copy(),
+                v_eci.copy(),
+                True,
+                nadir_true.copy(),
+            )
 
         omega = omega_b + self.gyro_bias + self.rng.normal(0.0, np.deg2rad(0.05), size=3)
         b_b = b_b_true + self.rng.normal(0.0, 2e-7, size=3)
@@ -66,4 +82,5 @@ class SensorSuite:
         sun_b = normalize(sun_est) if sun_valid else normalize(sun_b_true)
         r_n = r_eci + self.rng.normal(0.0, 8.0, size=3)
         v_n = v_eci + self.rng.normal(0.0, 0.05, size=3)
-        return SensorSample(omega, b_b, sun_b, css_a, r_n, v_n, sun_valid)
+        nadir_b = rotate_n_to_b(q, -normalize(r_n))
+        return SensorSample(omega, b_b, sun_b, css_a, r_n, v_n, sun_valid, nadir_b)
