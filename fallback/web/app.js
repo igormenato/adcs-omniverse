@@ -5,6 +5,7 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { createVisualFx } from "./visual_fx.js";
 
 const EARTH_R = 16;
 const EARTH_D = 20.5;
@@ -14,7 +15,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.22;
 viewport.appendChild(renderer.domElement);
 
 const ktx2Loader = new KTX2Loader()
@@ -135,6 +136,8 @@ function rwDisk(axis, pos) {
 }
 const wheels = [rwDisk("x", new THREE.Vector3(0.06, 0, 0)), rwDisk("y", new THREE.Vector3(0, 0.06, 0)), rwDisk("z", new THREE.Vector3(0, 0, 0.04))];
 scene.add(sat);
+
+const visualFx = createVisualFx({ viewport, scene, camera, sat, renderer, earth });
 
 function scaleObjectTo2U(obj) {
   const box3 = new THREE.Box3().setFromObject(obj);
@@ -324,8 +327,8 @@ function applyState(s) {
     el("bannerEn").textContent = "WHEEL SATURATED — no MTQ, no momentum dump (Esc = reset)";
   } else {
     banner.className = "ok";
-    el("bannerPt").textContent = "LEO ~500 km · 3 rodas de reação · sem magnetorquers";
-    el("bannerEn").textContent = "LEO ~500 km · 3 reaction wheels · no magnetorquers";
+    el("bannerPt").textContent = "LEO ~500 km · 3 RW · MTQ visual (coil dump · FSW só RW)";
+    el("bannerEn").textContent = "LEO ~500 km · 3 RW · visual MTQ coils (FSW is RW-only)";
   }
 }
 
@@ -402,14 +405,21 @@ window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  visualFx.onResize(innerWidth, innerHeight);
 });
 
 applyPreset("chase", false);
 setInterval(poll, 50);
 poll();
 
-(function loop() {
+let prevT = performance.now();
+(function loop(now) {
   requestAnimationFrame(loop);
+  const t = now ?? performance.now();
+  const dt = Math.min(0.05, (t - prevT) / 1000);
+  prevT = t;
+  visualFx.update(last, dt);
   controls.update();
   renderer.render(scene, camera);
+  visualFx.render();
 })();

@@ -19,12 +19,14 @@
 </head>
 <body>
   <div id="viewport"></div>
+  <div id="fx-scan" aria-hidden="true"></div>
+  <div id="fx-vignette" aria-hidden="true"></div>
 
   <header id="topbar">
     <div class="brand">
       <div class="kicker">NVIDIA Isaac Sim · fallback WebGL</div>
-      <h1>ADCS CubeSat 2U</h1>
-      <div class="sub">2U CubeSat ADCS · LEO 500 km</div>
+      <h1>ADCS CubeSat 2U <span class="swagger">POTATO MODE</span></h1>
+      <div class="sub">2U · LEO 500 km · callouts MTQ/RW/IMU/GPS · visuals only</div>
     </div>
     <div class="badges">
       <div id="mode" class="mode detumble">DETUMBLING · Detumble</div>
@@ -127,8 +129,8 @@
   </section>
 
   <div id="banner" class="ok">
-    <span id="bannerPt">LEO ~500 km · 3 rodas de reação · sem magnetorquers</span>
-    <span class="en" id="bannerEn">LEO ~500 km · 3 reaction wheels · no magnetorquers</span>
+    <span id="bannerPt">LEO ~500 km · 3 RW · MTQ visual (coil dump · FSW só RW)</span>
+    <span class="en" id="bannerEn">LEO ~500 km · 3 RW · visual MTQ coils (FSW is RW-only)</span>
   </div>
   <footer id="keys">
     D S H R N A modos · 1–6 T distúrbio · [ ] nível τ · I ruído · C 7–0 câmera · P pausa · W reset RW · Esc reset sim

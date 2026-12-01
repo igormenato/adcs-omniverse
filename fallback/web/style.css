@@ -135,3 +135,120 @@ button.tumble { width: 100%; margin: 2px 0 6px; background: #3d1f0a; border-colo
   #controls { width: 300px; }
   h1 { font-size: 18px; }
 }
+
+/* --- potato-mode swagger (visual-only; sun disc/bloom lives on another PR) --- */
+body.potato-mode {
+  --bg: #03050f;
+  --line: rgba(170, 120, 255, 0.34);
+  --accent: #7df9ff;
+  --panel: rgba(10, 8, 28, 0.82);
+}
+body.potato-mode #viewport canvas {
+  filter: saturate(1.18) contrast(1.06);
+}
+#fx-scan {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.07;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.65) 0 2px,
+    transparent 2px 4px
+  );
+  animation: scanDrift 7s linear infinite;
+}
+#fx-vignette {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(2, 5, 18, 0.72) 100%);
+}
+body.potato-mode #topbar,
+body.potato-mode #hud,
+body.potato-mode #controls,
+body.potato-mode #banner,
+body.potato-mode #keys {
+  border-color: rgba(125, 249, 255, 0.28);
+  box-shadow:
+    0 0 0 1px rgba(255, 120, 220, 0.08) inset,
+    0 12px 40px rgba(0, 0, 0, 0.45),
+    0 0 28px rgba(76, 201, 240, 0.08);
+}
+body.potato-mode .mode {
+  animation: modePulse 2.4s ease-in-out infinite;
+  text-shadow: 0 0 12px currentColor;
+}
+body.potato-mode.fx-hit .mode,
+body.potato-mode.fx-hit #banner {
+  animation: hitPulse 0.35s ease-in-out infinite alternate;
+}
+body.potato-mode.fx-mtq #banner {
+  border-color: #c77dff;
+  box-shadow: 0 0 22px rgba(170, 80, 255, 0.22);
+}
+.swagger {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: #101018;
+  background: linear-gradient(90deg, #ffd43b, #ff6bcb, #7df9ff);
+  background-size: 200% 100%;
+  animation: swaggerShift 2.8s ease-in-out infinite;
+  vertical-align: middle;
+}
+.callout-layer {
+  pointer-events: none;
+}
+.callout {
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  background: rgba(5, 8, 20, 0.82);
+  border: 1px solid rgba(125, 249, 255, 0.35);
+  box-shadow: 0 0 14px rgba(0, 0, 0, 0.45);
+  transform: translate(-50%, -140%);
+}
+.callout strong {
+  display: block;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+.callout span {
+  color: var(--dim);
+  font-size: 9px;
+}
+body.potato-mode .bar i {
+  background: linear-gradient(90deg, #ff6bcb, #7df9ff, #80ed99);
+  background-size: 200% 100%;
+  animation: gaugeShimmer 1.6s linear infinite;
+}
+@keyframes scanDrift {
+  from { transform: translateY(0); }
+  to { transform: translateY(6px); }
+}
+@keyframes modePulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.12); }
+}
+@keyframes hitPulse {
+  from { transform: translateY(0); }
+  to { transform: translateY(-1px); }
+}
+@keyframes swaggerShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes gaugeShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
