@@ -114,6 +114,30 @@ def _build_placeholder_2u(stage, root: str) -> None:
         _cylinder(stage, path, 0.018, 0.008, (0.75, 0.55, 0.15), axis)
         UsdGeom.Xformable(stage.GetPrimAtPath(path)).AddTranslateOp().Set(offset)
 
+    mtq_mat = _preview_surface(stage, f"{root}/MTQ/Mat", (0.72, 0.35, 0.95), 0.15, 0.75, emissive=(0.55, 0.1, 0.85))
+    for name, axis, offset in (
+        ("CoilX", "X", Gf.Vec3d(0.052, 0.02, 0.04)),
+        ("CoilY", "Y", Gf.Vec3d(0.02, 0.052, 0.04)),
+        ("CoilZ", "Z", Gf.Vec3d(0.052, 0.052, 0.02)),
+    ):
+        path = f"{root}/MTQ/{name}"
+        _cylinder(stage, path, 0.006, 0.048, (0.72, 0.35, 0.95), axis)
+        _bind(stage.GetPrimAtPath(path), mtq_mat)
+        UsdGeom.Xformable(stage.GetPrimAtPath(path)).AddTranslateOp().Set(offset)
+
+    markers = (
+        ("IMU", (0, 0, 0.02), (0.25, 0.95, 0.95)),
+        ("SunSensors", (0, 0, 0.112), (1.0, 0.85, 0.2)),
+        ("GPS", (0, -0.048, -0.11), (0.35, 0.92, 0.45)),
+    )
+    for label, offset, color in markers:
+        path = f"{root}/Callout/{label}"
+        sph = UsdGeom.Sphere.Define(stage, path)
+        sph.CreateRadiusAttr(0.0045)
+        mat = _preview_surface(stage, path + "/Mat", color, 0.1, 0.05, emissive=tuple(c * 0.65 for c in color))
+        _bind(sph.GetPrim(), mat)
+        UsdGeom.Xformable(sph.GetPrim()).AddTranslateOp().Set(Gf.Vec3d(*offset))
+
 
 def _prim_bbox_minmax(stage, prim) -> tuple[np.ndarray, np.ndarray] | None:
     try:

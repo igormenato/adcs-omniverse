@@ -5,6 +5,9 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { createVisualFx } from "./visual_fx.js";
+
+const meshoptReady = MeshoptDecoder.ready;
 
 const EARTH_R = 16;
 const EARTH_D = 20.5;
@@ -14,7 +17,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.22;
 viewport.appendChild(renderer.domElement);
 
 const ktx2Loader = new KTX2Loader()
@@ -136,6 +139,8 @@ function rwDisk(axis, pos) {
 const wheels = [rwDisk("x", new THREE.Vector3(0.06, 0, 0)), rwDisk("y", new THREE.Vector3(0, 0.06, 0)), rwDisk("z", new THREE.Vector3(0, 0, 0.04))];
 scene.add(sat);
 
+const visualFx = createVisualFx({ viewport, scene, camera, sat, earth });
+
 function scaleObjectTo2U(obj) {
   const box3 = new THREE.Box3().setFromObject(obj);
   const size = new THREE.Vector3();
@@ -153,6 +158,31 @@ function scaleObjectTo2U(obj) {
   obj.position.sub(center);
 }
 
+function countMeshTris(root) {
+  let tris = 0;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    const g = o.geometry;
+    if (g.index) tris += g.index.count / 3;
+    else if (g.attributes.position) tris += g.attributes.position.count / 3;
+  });
+  return tris;
+}
+
+function useFlightMesh(root) {
+  const tris = countMeshTris(root);
+  if (tris < 200) {
+    console.warn(`[adcs] mesh suspeita (${tris} tris); mantendo placeholder`);
+    return false;
+  }
+  placeholder.visible = false;
+  scaleObjectTo2U(root);
+  sat.add(root);
+  visualFx.onFlightMesh(root);
+  window.__ADCS_MESH_TRIS__ = tris;
+  return true;
+}
+
 async function tryLoadFlightMesh() {
   let info = null;
   try {
@@ -165,15 +195,26 @@ async function tryLoadFlightMesh() {
     console.info("USD só no Isaac Sim; para o HUD web exporte assets/cubesat.glb");
     return;
   }
-  const onOk = (root) => {
-    placeholder.visible = false;
-    scaleObjectTo2U(root);
-    sat.add(root);
-  };
-  const onErr = (e) => console.warn("mesh", e);
-  if (ext === ".glb" || ext === ".gltf") gltfLoader().load(info.url, (g) => onOk(g.scene), undefined, onErr);
-  else if (ext === ".obj") new OBJLoader().load(info.url, onOk, undefined, onErr);
-  else if (ext === ".fbx") new FBXLoader().load(info.url, onOk, undefined, onErr);
+  const onErr = (e) => console.warn("[adcs] mesh load failed", e);
+  if (ext === ".glb" || ext === ".gltf") {
+    try {
+      await meshoptReady;
+    } catch (e) {
+      console.warn("[adcs] meshopt decoder not ready", e);
+      return;
+    }
+    gltfLoader().load(
+      info.url,
+      (g) => {
+        if (!useFlightMesh(g.scene)) placeholder.visible = true;
+      },
+      undefined,
+      onErr
+    );
+    return;
+  }
+  if (ext === ".obj") new OBJLoader().load(info.url, (root) => useFlightMesh(root), undefined, onErr);
+  else if (ext === ".fbx") new FBXLoader().load(info.url, (root) => useFlightMesh(root), undefined, onErr);
 }
 tryLoadFlightMesh();
 
@@ -218,10 +259,14 @@ function fmt(v, d = 1) {
 const el = (id) => document.getElementById(id);
 let last = null;
 
-async function postInput(payload) {
-  try {
-    await fetch("/api/input", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-  } catch (_) { /* playback-only */ }
+let inputQueue = Promise.resolve();
+function postInput(payload) {
+  inputQueue = inputQueue.then(async () => {
+    try {
+      await fetch("/api/input", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    } catch (_) { /* playback-only */ }
+  });
+  return inputQueue;
 }
 
 const MODE_CLASS = {
@@ -279,6 +324,10 @@ function applyState(s) {
   el("nadir").textContent = `${(s.nadir_err_deg || 0).toFixed(1)} °`;
   el("tau").textContent = `${fmt((s.tau_user || [0, 0, 0]).map((x) => x * 1e3))} mN·m`;
   el("held").textContent = (s.held_axes && s.held_axes.length) ? s.held_axes.join("  ") : "—";
+  if (el("mtq")) {
+    const m = s.mtq_am2 || [0, 0, 0];
+    el("mtq").textContent = `${fmt(m, 2)} A·m²${s.mtq_dumping ? "  DUMP" : ""}`;
+  }
   el("level").textContent = LEVEL_PT[s.torque_level] || s.torque_level || "—";
   el("noise").textContent = s.sensor_noise ? "ON" : "OFF";
   el("cam").textContent = CAM_PT[s.camera] || s.camera || cameraPreset;
@@ -313,19 +362,22 @@ function applyState(s) {
     el("bannerPt").textContent = "PAUSADO — física congelada (P continua)";
     el("bannerEn").textContent = "PAUSED — physics frozen (P resumes)";
   } else if (s.user_active) {
-    banner.className = s.rw_any_sat ? "sat" : "hit";
-    const satPt = s.rw_any_sat ? "  ·  RW SAT" : "";
-    const satEn = s.rw_any_sat ? "  ·  RW SAT" : "";
-    el("bannerPt").textContent = "DISTÚRBIO APLICADO — o ADCS está rejeitando o torque" + satPt;
-    el("bannerEn").textContent = "DISTURBANCE ON — ADCS is rejecting the torque" + satEn;
+    banner.className = s.rw_any_sat || s.mtq_dumping ? "sat" : "hit";
+    const extra = (s.rw_any_sat ? "  ·  RW SAT" : "") + (s.mtq_dumping ? "  ·  MTQ dump" : "");
+    el("bannerPt").textContent = "DISTÚRBIO APLICADO — o ADCS está rejeitando o torque" + extra;
+    el("bannerEn").textContent = "DISTURBANCE ON — ADCS is rejecting the torque" + extra;
+  } else if (s.mtq_dumping) {
+    banner.className = "sat";
+    el("bannerPt").textContent = "MTQ DESAT — coils descarregam as rodas no B (Esc = reset)";
+    el("bannerEn").textContent = "MTQ DESAT — coils dumping wheels into B (Esc = reset)";
   } else if (s.rw_any_sat) {
     banner.className = "sat";
-    el("bannerPt").textContent = "RODA SATURADA — sem MTQ não há dump de momento (Esc = reset)";
-    el("bannerEn").textContent = "WHEEL SATURATED — no MTQ, no momentum dump (Esc = reset)";
+    el("bannerPt").textContent = "RODA SATURADA — MTQ dump de momento no campo B";
+    el("bannerEn").textContent = "WHEEL SATURATED — MTQ dumping momentum into B";
   } else {
     banner.className = "ok";
-    el("bannerPt").textContent = "LEO ~500 km · 3 rodas de reação · sem magnetorquers";
-    el("bannerEn").textContent = "LEO ~500 km · 3 reaction wheels · no magnetorquers";
+    el("bannerPt").textContent = "LEO ~500 km · 3 RW · MTQ dump no campo B";
+    el("bannerEn").textContent = "LEO ~500 km · 3 RW · MTQ momentum dump into B";
   }
 }
 
@@ -342,8 +394,10 @@ window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (REPEAT.has(k)) {
+    if (held.has(k)) return;
     held.add(k);
     postInput({ type: "key", key: k, pressed: true });
+    e.preventDefault();
     return;
   }
   if (k === "t") { postInput({ type: "tumble" }); return; }
@@ -358,12 +412,23 @@ window.addEventListener("keydown", (e) => {
   }
   if (PRESET_KEYS[k]) applyPreset(PRESET_KEYS[k]);
 });
+function releaseTorqueKeys() {
+  for (const k of [...held]) {
+    held.delete(k);
+    postInput({ type: "key", key: k, pressed: false });
+  }
+  postInput({ type: "release" });
+}
 window.addEventListener("keyup", (e) => {
   const k = e.key.toLowerCase();
   if (REPEAT.has(k)) {
     held.delete(k);
     postInput({ type: "key", key: k, pressed: false });
   }
+});
+window.addEventListener("blur", releaseTorqueKeys);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) releaseTorqueKeys();
 });
 document.querySelectorAll("button[data-axis]").forEach((btn) => {
   const axis = Number(btn.dataset.axis);
@@ -402,14 +467,21 @@ window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  visualFx.onResize(innerWidth, innerHeight);
 });
 
 applyPreset("chase", false);
 setInterval(poll, 50);
 poll();
 
-(function loop() {
+let prevT = performance.now();
+(function loop(now) {
   requestAnimationFrame(loop);
+  const t = now ?? performance.now();
+  const dt = Math.min(0.05, (t - prevT) / 1000);
+  prevT = t;
+  visualFx.update(last, dt);
   controls.update();
   renderer.render(scene, camera);
+  visualFx.render();
 })();

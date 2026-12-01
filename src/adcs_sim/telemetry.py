@@ -45,6 +45,9 @@ class Frame:
     mode_label: str = ""
     source_label: str = ""
     rw_any_sat: bool = False
+    mtq_am2: list[float] | None = None
+    tau_mtq: list[float] | None = None
+    mtq_dumping: bool = False
 
 
 def sun_error_deg(q: np.ndarray, sun_eci: np.ndarray, sun_cmd: np.ndarray) -> float:
@@ -96,6 +99,9 @@ def make_frame(
     held: np.ndarray | None = None,
     held_axes: list[str] | None = None,
     rpm_max: float = RW_RPM_MAX,
+    mtq_am2: np.ndarray | None = None,
+    tau_mtq: np.ndarray | None = None,
+    mtq_dumping: bool = False,
 ) -> Frame:
     cbn = dcm_bn(q)
     sun_err = sun_error_deg(q, sun_eci, sun_cmd)
@@ -139,6 +145,9 @@ def make_frame(
         mode_label=mode_badge(mode),
         source_label=source_badge(src),
         rw_any_sat=bool(any(sat) or max(frac) >= 0.92),
+        mtq_am2=np.zeros(3).tolist() if mtq_am2 is None else np.asarray(mtq_am2, dtype=float).reshape(3).tolist(),
+        tau_mtq=np.zeros(3).tolist() if tau_mtq is None else np.asarray(tau_mtq, dtype=float).reshape(3).tolist(),
+        mtq_dumping=bool(mtq_dumping),
     )
 
 

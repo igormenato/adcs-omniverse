@@ -19,12 +19,14 @@
 </head>
 <body>
   <div id="viewport"></div>
+  <div id="fx-scan" aria-hidden="true"></div>
+  <div id="fx-vignette" aria-hidden="true"></div>
 
   <header id="topbar">
     <div class="brand">
       <div class="kicker">NVIDIA Isaac Sim · fallback WebGL</div>
       <h1>ADCS CubeSat 2U</h1>
-      <div class="sub">2U CubeSat ADCS · LEO 500 km</div>
+      <div class="sub">2U · LEO 500 km · callouts MTQ/RW/IMU/GPS · MTQ visual only</div>
     </div>
     <div class="badges">
       <div id="mode" class="mode detumble">DETUMBLING · Detumble</div>
@@ -53,7 +55,7 @@
         <div class="g" data-ax="y"><span class="ax">Y</span><div class="bar"><i id="bary"></i></div><span id="rpmy">0</span></div>
         <div class="g" data-ax="z"><span class="ax">Z</span><div class="bar"><i id="barz"></i></div><span id="rpmz">0</span></div>
       </div>
-      <p class="note">limite · limit  ±6000 RPM · u<sub>max</sub> 3 mN·m</p>
+      <p class="note">limite · limit  ±6000 RPM · u<sub>max</sub> 3 mN·m · MTQ dump se SAT</p>
     </section>
     <section>
       <h2>Distúrbio · Disturbance</h2>
@@ -63,6 +65,7 @@
         <div><dt>Nível · Level</dt><dd id="level">Médio · Medium</dd></div>
         <div><dt>Ruído · Noise</dt><dd id="noise">ON</dd></div>
         <div><dt>Câmera · Camera</dt><dd id="cam">Perseguição · Chase</dd></div>
+        <div><dt>MTQ</dt><dd id="mtq">[+0.0 +0.0 +0.0] A·m²</dd></div>
       </dl>
     </section>
     <div class="legend">
@@ -127,8 +130,8 @@
   </section>
 
   <div id="banner" class="ok">
-    <span id="bannerPt">LEO ~500 km · 3 rodas de reação · sem magnetorquers</span>
-    <span class="en" id="bannerEn">LEO ~500 km · 3 reaction wheels · no magnetorquers</span>
+    <span id="bannerPt">LEO ~500 km · 3 RW · MTQ dump no campo B</span>
+    <span class="en" id="bannerEn">LEO ~500 km · 3 RW · MTQ momentum dump into B</span>
   </div>
   <footer id="keys">
     D S H R N A modos · 1–6 T distúrbio · [ ] nível τ · I ruído · C 7–0 câmera · P pausa · W reset RW · Esc reset sim

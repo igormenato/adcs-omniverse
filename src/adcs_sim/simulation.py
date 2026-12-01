@@ -6,7 +6,7 @@ import logging
 
 import numpy as np
 
-from adcs_sim.actuators import ReactionWheels
+from adcs_sim.actuators import Magnetorquers, ReactionWheels
 from adcs_sim.camera import DEFAULT_PRESET, preset_by_id
 from adcs_sim.constants import CubeSat2U, DemoConfig, Mode, ModeSource, TORQUE_LEVEL_ORDER
 from adcs_sim.controller import ControlRef, engine_banner, make_controller
@@ -48,6 +48,7 @@ class AdcsSimulation:
         self.engine_name = getattr(self.controller, "name", "pd")
         self.engine_label = engine_banner(self.controller)
         self.wheels = ReactionWheels(self.vehicle)
+        self.mtq = Magnetorquers(self.vehicle)
         self.sensors = SensorSuite(self.rng, enabled=self.config.sensor_noise)
         self.user = UserDisturbance()
         self.t = 0.0
@@ -55,6 +56,7 @@ class AdcsSimulation:
         self.q, self.omega = _initial_tumble(self.rng)
         self.u_cmd = np.zeros(3)
         self.tau_rw = np.zeros(3)
+        self.tau_mtq = np.zeros(3)
         self.mode = Mode.DETUMBLE
         self.mode_source = ModeSource.AUTO if self.config.auto_modes else ModeSource.MANUAL
         self.mode_manual = Mode.DETUMBLE
@@ -100,6 +102,8 @@ class AdcsSimulation:
         self.step_i = 0
         self.q, self.omega = _initial_tumble(self.rng)
         self.reset_wheels()
+        self.mtq.reset()
+        self.tau_mtq[:] = 0.0
         self.user.held[:] = 0.0
         self.user.last_tau[:] = 0.0
         self.user._pulse_left = 0
@@ -129,9 +133,9 @@ class AdcsSimulation:
     def _external_torque(self, q: np.ndarray, r: np.ndarray, b_eci: np.ndarray) -> np.ndarray:
         tau_gg = gravity_gradient_torque(self.vehicle.inertia_b, r, q)
         b_b = rotate_n_to_b(q, b_eci)
-        tau_m = residual_dipole_torque(self.vehicle.residual_dipole_b, b_b)
+        tau_res = residual_dipole_torque(self.vehicle.residual_dipole_b, b_b)
         tau_u = self.user.torque_body()
-        return tau_gg + tau_m + tau_u
+        return tau_gg + tau_res + tau_u + self.tau_mtq
 
     def step(self) -> None:
         if self.paused:
@@ -147,13 +151,25 @@ class AdcsSimulation:
         if np.linalg.norm(dw) > 0.0:
             self.omega = self.omega + dw
 
+        b_b = rotate_n_to_b(self.q, b)
         if self.step_i % self.ctrl_every == 0:
             sample = self.sensors.measure(self.q, self.omega, r, v, b, sun)
             self.last_sensors = sample
             ref = ControlRef(omega_cmd=self.omega_hold)
             self.u_cmd = self.controller.compute(self.mode, sample, self.wheels.omega, ref)
+            self.mtq.update_dump(self.wheels.momentum(), self.wheels.frac())
+            self.mtq.dipole_cmd(self.wheels.momentum(), b_b, self.omega)
 
-        tau_rw, h_w = self.wheels.apply(self.u_cmd, self.dt)
+        self.tau_mtq = self.mtq.torque(b_b)
+        u_apply = np.asarray(self.u_cmd, dtype=float).reshape(3).copy()
+        if self.mtq.dumping:
+            frac = self.wheels.frac()
+            off = self.vehicle.mtq_dump_off
+            for i in range(3):
+                if frac[i] >= off:
+                    # Unwind this wheel against τ_mtq so net body torque ≈ 0 on that axis.
+                    u_apply[i] = float(self.tau_mtq[i])
+        tau_rw, h_w = self.wheels.apply(u_apply, self.dt)
         self.tau_rw = tau_rw
         tau_ext = self._external_torque(self.q, r, b)
         self.q, self.omega = attitude_step(self.vehicle, self.q, self.omega, h_w, tau_ext, tau_rw, self.dt)
@@ -188,6 +204,9 @@ class AdcsSimulation:
             held=self.user.held,
             held_axes=self.user.held_axes(),
             rpm_max=self.vehicle.rw_rpm_max,
+            mtq_am2=self.mtq.m,
+            tau_mtq=self.tau_mtq,
+            mtq_dumping=self.mtq.dumping,
         )
 
     def run(self, duration_s: float | None = None, log_hz: float = 20.0) -> list[Frame]:

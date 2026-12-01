@@ -1,6 +1,6 @@
 # ADCS CubeSat 2U — Isaac Sim / Omniverse
 
-Simulação **apresentável** de um CubeSat 2U em LEO (~500 km) com malha fechada de ADCS: **detumble → apontamento solar / hold / rate hold / nadir lite**, só **3 rodas de reação**, HUD PT+EN, e um **distúrbio interativo** (teclas 1–6 / T, nível de torque) para a aula.
+Simulação **apresentável** de um CubeSat 2U em LEO (~500 km) com malha fechada de ADCS: **detumble → apontamento solar / hold / rate hold / nadir lite**, **3 rodas + MTQ dump**, HUD PT+EN, e um **distúrbio interativo** (teclas 1–6 / T, nível de torque) para a aula.
 
 ![HUD WebGL — CubeSat 2U, Terra, vetores e telemetria](docs/media/webgl_hud.png)
 
@@ -11,7 +11,7 @@ Cena 3D no **NVIDIA Isaac Sim 4.5** (viewport RTX). Sem GPU, o mesmo controlador
 | Item | Escolha |
 |---|---|
 | Órbita | Circular LEO 500 km, *i* = 51,6° |
-| Atuadores | 3 RWs no corpo (sem magnetorquer) |
+| Atuadores | 3 RWs + **MTQ dump** (`m = k h×B / \|B\|²`, τ = m×B). Coils/callouts no HUD. Sol/bloom: outro PR |
 | Sensores | Gyro/IMU, magnetômetro, CSS 6 faces, GPS |
 | FSW | **Basilisk** `sunSafePoint` + `mrpFeedback` + `rwMotorTorque` (`bsk==2.12.2` via `uv sync`, ou pip no Python do Isaac) |
 | Fallback FSW | PD in-repo (~80 linhas) se o `bsk` brigar com o numpy/protobuf do Isaac |
@@ -72,7 +72,7 @@ Modos **manuais** (teclado ou botões no HUD — Isaac e WebGL iguais):
 | Nadir lite | `N` | −Z para a Terra (apontamento reduzido, sem yaw) |
 | Auto | `A` | Volta à sequência 30 s → Sol |
 
-3. **Destaque da aula — distúrbio.** Segure `1`/`2`/`3` (+X/Y/Z) ou `4`/`5`/`6` (−). `T` tumble aleatório. `[` `]` mudam o nível (leve / médio / forte). Pulso +Y no HUD. A seta **laranja** é o torque; o ADCS rejeita em malha fechada. Banner avisa distúrbio e **saturação de RW** (sem magnetorquer não há dump — `W` é reset de demo).
+3. **Destaque da aula — distúrbio.** Segure `1`/`2`/`3` (+X/Y/Z) ou `4`/`5`/`6` (−); solte e o ADCS amortece. Auto-repeat do teclado **não** trava o torque. `T` tumble. `[` `]` nível. Se as rodas saturam, os **MTQ descarregam momento no B**; `Esc` zera a sim (`W` ainda zera as rodas na hora).
 
 Há um tumble **scriptado em t ≈ 48 s** no replay gravado, para o vídeo mesmo sem teclado.
 
@@ -88,7 +88,7 @@ Há um tumble **scriptado em t ≈ 48 s** no replay gravado, para o vídeo mesmo
 | `I` | Liga/desliga ruído de sensores |
 | `C` / `7` `8` `9` `0` | Cicla câmera · chase / perfil / limbo / wide (`sun` no HUD) |
 | `P` | Pausa a física |
-| `W` | Reset das rodas (demo; não é dump com MTQ) |
+| `W` | Zero instantâneo das rodas (atalho de demo; o dump de voo é MTQ) |
 | `Esc` / `X` | Reset da sim (volta ao detumble auto) |
 | Botões no overlay | Igual às teclas |
 
@@ -99,10 +99,10 @@ Vetores na cena: **RGB = eixos do corpo**, amarelo = Sol (CSS), magenta = **B**,
 1. “CubeSat 2U em LEO a 500 km; a Terra está no fundo com tamanho angular realista — o satélite está no tamanho verdadeiro, a câmera é de chase.”
 2. “ADCS só com três rodas de reação. Começamos em tumble: o modo detumble amortece ω.”
 3. “Aos 30 s mudamos para apontamento solar: o +Z (face dourada / células) vai para o Sol.”
-4. **Highlight:** “Agora eu aplico um torque com a tecla 2 — vejam a seta laranja e as barras das rodas. Se saturar, o HUD avisa: sem magnetorquer não descarregamos momento.”
+4. **Highlight:** “Agora eu aplico um torque com a tecla 2 — seta laranja e barras das rodas. Se saturar, os magnetorquers descarregam momento no campo B; as coils acendem no HUD.”
 5. “Modos extras sem drama acadêmico: hold solar (`H`), hold de taxa (`R` — eu congelo este tumble), nadir lite (`N`, −Z para a Terra).”
 6. “Sensores típicos de 2U: gyro, magnetômetro, CSS, GPS. `I` liga/desliga o ruído. FSW: módulos Basilisk (`sunSafePoint`, `mrpFeedback`, `rwMotorTorque`) **sem** a dinâmica do Basilisk — quem integra é o nosso 6DOF / Isaac.”
-7. “Distúrbios ambientais: gradiente de gravidade + dipolo residual. Sem magnetorquer, sem star tracker, sem HIL.”
+7. “Distúrbios ambientais: gradiente de gravidade + dipolo residual. Dump: MTQ no B. Sem star tracker, sem HIL. `Esc` reseta a aula.”
 
 ## Arquitetura (para a pergunta “por que não o 42 / Orekit?”)
 
