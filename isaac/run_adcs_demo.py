@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isaac Sim 4.x ADCS demo.
+"""Isaac Sim 6.x ADCS demo.
 
 Must be launched with Isaac's Python (see ./run_demo.sh). Dynamics live in
 adcs_sim (Keplerian orbit + Euler 6DOF). Basilisk is FSW-only.
@@ -24,9 +24,11 @@ os.environ.setdefault("NVIDIA_DRIVER_CAPABILITIES", "all")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="CubeSat 2U ADCS — Isaac Sim 4.x")
+    p = argparse.ArgumentParser(description="CubeSat 2U ADCS — Isaac Sim 6.x")
     p.add_argument("--headless", action="store_true")
-    p.add_argument("--livestream", action="store_true", help="WebRTC stream (cloud GPU, no DISPLAY)")
+    p.add_argument(
+        "--livestream", action="store_true", help="WebRTC stream (cloud GPU, no DISPLAY)"
+    )
     p.add_argument(
         "--public-ip",
         default=None,
@@ -40,8 +42,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="MP4",
         help="Headless class video (default output/adcs_class.mp4, 90 s if --duration omitted)",
     )
-    p.add_argument("--engine", default="auto", choices=["auto", "bsk", "pd"])
-    p.add_argument("--duration", type=float, default=0.0, help="Seconds; 0 = until the window closes")
+    p.add_argument(
+        "--duration", type=float, default=0.0, help="Seconds; 0 = until the window closes"
+    )
     p.add_argument("--width", type=int, default=1920)
     p.add_argument("--height", type=int, default=1080)
     p.add_argument("--no-scripted-tumble", action="store_true")
@@ -151,7 +154,6 @@ def main() -> int:
     from isaac.scene import build_world, update_scene
 
     cfg = DemoConfig(
-        engine=args.engine,
         scripted_tumble_s=None if args.no_scripted_tumble else 48.0,
     )
     sim = AdcsSimulation(cfg)

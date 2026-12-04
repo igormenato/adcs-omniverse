@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from isaac.run_adcs_demo import parse_args
 
 
 def _sim() -> AdcsSimulation:
-    return AdcsSimulation(DemoConfig(engine="pd", sensor_noise=False, scripted_tumble_s=None, seed=1))
+    return AdcsSimulation(DemoConfig(sensor_noise=False, scripted_tumble_s=None, seed=1))
 
 
 def test_class_keys_hide_extras():
@@ -75,7 +76,7 @@ def test_web_marks_class_vs_mais():
     overlay = (ROOT / "isaac" / "overlay.py").read_text(encoding="utf-8")
     demo = (ROOT / "isaac" / "run_adcs_demo.py").read_text(encoding="utf-8")
     assert 'id="maisBtn"' in html
-    assert "class=\"row modes more\"" in html or "class='row modes more'" in html
+    assert 'class="row modes more"' in html or "class='row modes more'" in html
     assert 'id="pulse"' in html
     assert "hud-more" in css
     assert "CollapsableFrame" in overlay
@@ -95,6 +96,9 @@ def test_record_cli_flags():
 
 
 def test_stitch_png_sequence(tmp_path: Path | None = None):
+    if shutil.which("ffmpeg") is None:
+        print("skip stitch: ffmpeg not on PATH")
+        return
     out_dir = Path(tmp_path) if tmp_path is not None else ROOT / "output" / "_hud_class_frames"
     out_dir.mkdir(parents=True, exist_ok=True)
     for i in range(1, 4):

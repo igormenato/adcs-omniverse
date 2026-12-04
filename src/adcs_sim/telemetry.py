@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from adcs_sim.constants import Mode, ModeSource, RW_RPM_MAX
+from adcs_sim.constants import RW_RPM_MAX, Mode, ModeSource
 from adcs_sim.environment import eclipse_fraction
 from adcs_sim.hud_copy import mode_badge, source_badge
 from adcs_sim.lesson import BEATS, beat_at, clock_label
@@ -124,7 +124,11 @@ def make_frame(
     nadir_err = nadir_error_deg(q, r_eci, n_cmd)
     rpm = np.asarray(rw_rpm, dtype=float).reshape(3)
     frac = (np.abs(rpm) / max(float(rpm_max), 1.0)).tolist()
-    sat = [False, False, False] if rw_sat is None else [bool(x) for x in np.asarray(rw_sat).reshape(3)]
+    sat = (
+        [False, False, False]
+        if rw_sat is None
+        else [bool(x) for x in np.asarray(rw_sat).reshape(3)]
+    )
     w_cmd = np.zeros(3) if omega_cmd is None else np.asarray(omega_cmd, dtype=float).reshape(3)
     omega_err = float(np.linalg.norm(np.degrees(omega) - np.degrees(w_cmd)))
     src = mode_source if isinstance(mode_source, ModeSource) else ModeSource(mode_source)
@@ -169,8 +173,12 @@ def make_frame(
         mode_label=mode_badge(mode),
         source_label=source_badge(src),
         rw_any_sat=bool(any(sat) or max(frac) >= 0.92),
-        mtq_am2=np.zeros(3).tolist() if mtq_am2 is None else np.asarray(mtq_am2, dtype=float).reshape(3).tolist(),
-        tau_mtq=np.zeros(3).tolist() if tau_mtq is None else np.asarray(tau_mtq, dtype=float).reshape(3).tolist(),
+        mtq_am2=np.zeros(3).tolist()
+        if mtq_am2 is None
+        else np.asarray(mtq_am2, dtype=float).reshape(3).tolist(),
+        tau_mtq=np.zeros(3).tolist()
+        if tau_mtq is None
+        else np.asarray(tau_mtq, dtype=float).reshape(3).tolist(),
         mtq_dumping=bool(mtq_dumping),
         sun_eci=normalize(np.asarray(sun_eci, dtype=float).reshape(3)).tolist(),
         eclipse=ecl,

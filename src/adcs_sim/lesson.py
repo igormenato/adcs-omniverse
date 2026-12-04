@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 
-class LessonAction(str, Enum):
+class LessonAction(StrEnum):
     NONE = "none"
     SUN_POINT = "sun_point"
     ECLIPSE = "eclipse"

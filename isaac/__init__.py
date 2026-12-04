@@ -1,1 +1,1 @@
-"""Isaac Sim 4.x scene + demo entry (imported after SimulationApp)."""
+"""Isaac Sim 6.x scene + demo entry (imported after SimulationApp)."""

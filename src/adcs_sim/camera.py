@@ -55,7 +55,9 @@ def next_preset(current: str) -> str:
     return ids[(ids.index(current) + 1) % len(ids)]
 
 
-def sun_disk_frame(sun_eci: np.ndarray) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+def sun_disk_frame(
+    sun_eci: np.ndarray,
+) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
     """Chase the CubeSat with the visible Sun disk in frame.
 
     Keep the offsets in sync with `sunDiskFrame` in `fallback/web/app.js`.

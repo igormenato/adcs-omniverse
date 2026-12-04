@@ -8,7 +8,7 @@ import numpy as np
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdShade
 
 from adcs_sim.math_so3 import look_rotation, normalize
-from adcs_sim.mesh import find_cubesat_mesh, scale_to_2u, center_offset
+from adcs_sim.mesh import center_offset, find_cubesat_mesh, scale_to_2u
 from adcs_sim.scene_vis import (
     EARTH_DISTANCE_VIS,
     EARTH_RADIUS_VIS,
@@ -28,11 +28,15 @@ def _preview_surface(stage, path: str, color, roughness=0.4, metallic=0.1, emiss
     mat = UsdShade.Material.Define(stage, path)
     shader = UsdShade.Shader.Define(stage, path + "/Shader")
     shader.CreateIdAttr("UsdPreviewSurface")
-    shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(tuple(float(c) for c in color))
+    shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(
+        tuple(float(c) for c in color)
+    )
     shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(roughness)
     shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(metallic)
     if emissive is not None:
-        shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(tuple(float(c) for c in emissive))
+        shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(
+            tuple(float(c) for c in emissive)
+        )
     mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
     return mat
 
@@ -90,10 +94,22 @@ def _make_arrow(stage, path, color, length=0.5, radius=0.012):
 def _mat4_from_rot(rot: np.ndarray) -> Gf.Matrix4d:
     """rot columns are body axes mapped into parent; we want Z along the vector."""
     m = Gf.Matrix4d(
-        float(rot[0, 0]), float(rot[0, 1]), float(rot[0, 2]), 0.0,
-        float(rot[1, 0]), float(rot[1, 1]), float(rot[1, 2]), 0.0,
-        float(rot[2, 0]), float(rot[2, 1]), float(rot[2, 2]), 0.0,
-        0.0, 0.0, 0.0, 1.0,
+        float(rot[0, 0]),
+        float(rot[0, 1]),
+        float(rot[0, 2]),
+        0.0,
+        float(rot[1, 0]),
+        float(rot[1, 1]),
+        float(rot[1, 2]),
+        0.0,
+        float(rot[2, 0]),
+        float(rot[2, 1]),
+        float(rot[2, 2]),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
     )
     return m
 
@@ -102,13 +118,21 @@ def _build_placeholder_2u(stage, root: str) -> None:
     """Simple identifiable 2U (10×10×20 cm) used when assets/cubesat.* is missing."""
     _cube(stage, f"{root}/Body", (0.10, 0.10, 0.20), (0.16, 0.18, 0.21), 0.4, 0.35)
     _cube(stage, f"{root}/PanelYp", (0.086, 0.004, 0.184), (0.05, 0.12, 0.38), 0.2, 0.55)
-    UsdGeom.Xformable(stage.GetPrimAtPath(f"{root}/PanelYp")).AddTranslateOp().Set(Gf.Vec3d(0, 0.054, 0))
+    UsdGeom.Xformable(stage.GetPrimAtPath(f"{root}/PanelYp")).AddTranslateOp().Set(
+        Gf.Vec3d(0, 0.054, 0)
+    )
     _cube(stage, f"{root}/PanelYm", (0.086, 0.004, 0.184), (0.05, 0.12, 0.38), 0.2, 0.55)
-    UsdGeom.Xformable(stage.GetPrimAtPath(f"{root}/PanelYm")).AddTranslateOp().Set(Gf.Vec3d(0, -0.054, 0))
+    UsdGeom.Xformable(stage.GetPrimAtPath(f"{root}/PanelYm")).AddTranslateOp().Set(
+        Gf.Vec3d(0, -0.054, 0)
+    )
     _cube(stage, f"{root}/SunFace", (0.078, 0.078, 0.006), (0.83, 0.62, 0.18), 0.18, 0.7)
-    UsdGeom.Xformable(stage.GetPrimAtPath(f"{root}/SunFace")).AddTranslateOp().Set(Gf.Vec3d(0, 0, 0.103))
+    UsdGeom.Xformable(stage.GetPrimAtPath(f"{root}/SunFace")).AddTranslateOp().Set(
+        Gf.Vec3d(0, 0, 0.103)
+    )
     _cylinder(stage, f"{root}/Antenna", 0.003, 0.12, (0.85, 0.85, 0.88), "Z")
-    UsdGeom.Xformable(stage.GetPrimAtPath(f"{root}/Antenna")).AddTranslateOp().Set(Gf.Vec3d(0, 0, -0.16))
+    UsdGeom.Xformable(stage.GetPrimAtPath(f"{root}/Antenna")).AddTranslateOp().Set(
+        Gf.Vec3d(0, 0, -0.16)
+    )
     for name, axis, offset in (
         ("RWx", "X", Gf.Vec3d(0.06, 0, 0)),
         ("RWy", "Y", Gf.Vec3d(0, 0.06, 0)),
@@ -118,7 +142,9 @@ def _build_placeholder_2u(stage, root: str) -> None:
         _cylinder(stage, path, 0.018, 0.008, (0.75, 0.55, 0.15), axis)
         UsdGeom.Xformable(stage.GetPrimAtPath(path)).AddTranslateOp().Set(offset)
 
-    mtq_mat = _preview_surface(stage, f"{root}/MTQ/Mat", (0.72, 0.35, 0.95), 0.15, 0.75, emissive=(0.55, 0.1, 0.85))
+    mtq_mat = _preview_surface(
+        stage, f"{root}/MTQ/Mat", (0.72, 0.35, 0.95), 0.15, 0.75, emissive=(0.55, 0.1, 0.85)
+    )
     for name, axis, offset in (
         ("CoilX", "X", Gf.Vec3d(0.052, 0.02, 0.04)),
         ("CoilY", "Y", Gf.Vec3d(0.02, 0.052, 0.04)),
@@ -138,14 +164,18 @@ def _build_placeholder_2u(stage, root: str) -> None:
         path = f"{root}/Callout/{label}"
         sph = UsdGeom.Sphere.Define(stage, path)
         sph.CreateRadiusAttr(0.0045)
-        mat = _preview_surface(stage, path + "/Mat", color, 0.1, 0.05, emissive=tuple(c * 0.65 for c in color))
+        mat = _preview_surface(
+            stage, path + "/Mat", color, 0.1, 0.05, emissive=tuple(c * 0.65 for c in color)
+        )
         _bind(sph.GetPrim(), mat)
         UsdGeom.Xformable(sph.GetPrim()).AddTranslateOp().Set(Gf.Vec3d(*offset))
 
 
 def _prim_bbox_minmax(stage, prim) -> tuple[np.ndarray, np.ndarray] | None:
     try:
-        cache = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+        cache = UsdGeom.BBoxCache(
+            Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render]
+        )
         bound = cache.ComputeWorldBound(prim)
         rng = bound.GetBox() if hasattr(bound, "GetBox") else bound.ComputeAlignedBox()
         mn, mx = rng.GetMin(), rng.GetMax()
@@ -197,7 +227,9 @@ def _attach_flight_mesh(stage, prim_path: str) -> bool:
         offset = -center_offset(*bbox) * scale
         print(f"[adcs] mesh {mesh.name}  escala 2U={scale:.6g}  (AABB → 10×10×20 cm)")
     elif mesh.suffix.lower() not in {".usd", ".usda", ".usdc"}:
-        print(f"[adcs] mesh {mesh.name} carregado; se parecer em mm, a escala auto aplica no próximo bbox.")
+        print(
+            f"[adcs] mesh {mesh.name} carregado; se parecer em mm, a escala auto aplica no próximo bbox."
+        )
     xf.ClearXformOpOrder()
     xf.AddTranslateOp().Set(Gf.Vec3d(float(offset[0]), float(offset[1]), float(offset[2])))
     xf.AddScaleOp().Set(Gf.Vec3d(scale, scale, scale))
@@ -367,10 +399,16 @@ def build_world(stage) -> dict:
         "x": _make_arrow(stage, "/World/CubeSat/AxisX", (0.95, 0.22, 0.18), ARROW_LEN["body"]),
         "y": _make_arrow(stage, "/World/CubeSat/AxisY", (0.25, 0.85, 0.30), ARROW_LEN["body"]),
         "z": _make_arrow(stage, "/World/CubeSat/AxisZ", (0.25, 0.55, 0.98), ARROW_LEN["body"]),
-        "sun": _make_arrow(stage, "/World/CubeSat/SunVec", (1.0, 0.85, 0.2), ARROW_LEN["sun"], 0.014),
+        "sun": _make_arrow(
+            stage, "/World/CubeSat/SunVec", (1.0, 0.85, 0.2), ARROW_LEN["sun"], 0.014
+        ),
         "b": _make_arrow(stage, "/World/CubeSat/BVec", (0.85, 0.35, 0.95), ARROW_LEN["b"], 0.013),
-        "omega": _make_arrow(stage, "/World/CubeSat/OmegaVec", (0.2, 0.95, 0.95), ARROW_LEN["omega"], 0.013),
-        "user": _make_arrow(stage, "/World/CubeSat/UserTau", (1.0, 0.45, 0.08), ARROW_LEN["user"], 0.016),
+        "omega": _make_arrow(
+            stage, "/World/CubeSat/OmegaVec", (0.2, 0.95, 0.95), ARROW_LEN["omega"], 0.013
+        ),
+        "user": _make_arrow(
+            stage, "/World/CubeSat/UserTau", (1.0, 0.45, 0.08), ARROW_LEN["user"], 0.016
+        ),
     }
     return {
         "sat": sat,
@@ -381,7 +419,9 @@ def build_world(stage) -> dict:
     }
 
 
-def update_scene(handles: dict, q, r_eci, sun_eci, sun_b, b_b, omega_b, tau_user, eclipse: float = 0.0) -> None:
+def update_scene(
+    handles: dict, q, r_eci, sun_eci, sun_b, b_b, omega_b, tau_user, eclipse: float = 0.0
+) -> None:
     w, x, y, z = [float(v) for v in q]
     sat = UsdGeom.Xformable(handles["sat"].GetPrim())
     sat.ClearXformOpOrder()
@@ -392,7 +432,9 @@ def update_scene(handles: dict, q, r_eci, sun_eci, sun_b, b_b, omega_b, tau_user
     earth_pos = -rhat * EARTH_DISTANCE_VIS
     earth = UsdGeom.Xformable(handles["earth"].GetPrim())
     earth.ClearXformOpOrder()
-    earth.AddTranslateOp().Set(Gf.Vec3d(float(earth_pos[0]), float(earth_pos[1]), float(earth_pos[2])))
+    earth.AddTranslateOp().Set(
+        Gf.Vec3d(float(earth_pos[0]), float(earth_pos[1]), float(earth_pos[2]))
+    )
 
     s_hat = normalize(np.asarray(sun_eci, dtype=float).reshape(3))
     sun_pos = sun_visual_pos(s_hat)

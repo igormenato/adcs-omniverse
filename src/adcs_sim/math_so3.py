@@ -1,8 +1,9 @@
-"""Quaternion (scalar-first), MRP, and DCM helpers."""
+"""Quaternion (scalar-first), MRP, and DCM helpers backed by Basilisk RigidBodyKinematics."""
 
 from __future__ import annotations
 
 import numpy as np
+from Basilisk.utilities import RigidBodyKinematics as rbk
 
 EPS = 1e-15
 
@@ -30,15 +31,12 @@ def quat_normalize(q: np.ndarray) -> np.ndarray:
 
 
 def quat_mul(q1: np.ndarray, q2: np.ndarray) -> np.ndarray:
-    w1, x1, y1, z1 = q1
-    w2, x2, y2, z2 = q2
-    return np.array(
-        [
-            w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
-            w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
-            w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
-            w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2,
-        ]
+    return np.asarray(
+        rbk.addEP(
+            np.asarray(q1, dtype=float).reshape(4),
+            np.asarray(q2, dtype=float).reshape(4),
+        ),
+        dtype=float,
     )
 
 
@@ -46,20 +44,14 @@ def quat_conj(q: np.ndarray) -> np.ndarray:
     return np.array([q[0], -q[1], -q[2], -q[3]])
 
 
+def dcm_bn(q: np.ndarray) -> np.ndarray:
+    """Rotation matrix mapping inertial vectors to body (v_b = C_BN @ v_n)."""
+    return np.asarray(rbk.EP2C(quat_normalize(q)), dtype=float)
+
+
 def dcm_nb(q: np.ndarray) -> np.ndarray:
     """Rotation matrix mapping body vectors to inertial (v_n = C_NB @ v_b)."""
-    w, x, y, z = quat_normalize(q)
-    return np.array(
-        [
-            [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
-            [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
-            [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
-        ]
-    )
-
-
-def dcm_bn(q: np.ndarray) -> np.ndarray:
-    return dcm_nb(q).T
+    return dcm_bn(q).T
 
 
 def rotate_n_to_b(q: np.ndarray, v_n: np.ndarray) -> np.ndarray:
@@ -70,28 +62,14 @@ def rotate_b_to_n(q: np.ndarray, v_b: np.ndarray) -> np.ndarray:
     return dcm_nb(q) @ v_b
 
 
-def quat_from_omega_dt(q: np.ndarray, omega_b: np.ndarray, dt: float) -> np.ndarray:
-    """First-order quaternion integration, body-rate omega (rad/s)."""
-    wx, wy, wz = omega_b
-    omega_mat = np.array(
-        [
-            [0.0, -wx, -wy, -wz],
-            [wx, 0.0, wz, -wy],
-            [wy, -wz, 0.0, wx],
-            [wz, wy, -wx, 0.0],
-        ]
-    )
-    qn = q + 0.5 * dt * (omega_mat @ q)
-    return quat_normalize(qn)
-
-
 def quat_to_mrp(q: np.ndarray) -> np.ndarray:
-    q = quat_normalize(q)
-    w, x, y, z = q
-    denom = 1.0 + w
-    if abs(denom) < 1e-8:
-        return np.array([x, y, z], dtype=float)
-    return np.array([x, y, z], dtype=float) / denom
+    return np.asarray(rbk.EP2MRP(quat_normalize(q)), dtype=float)
+
+
+def quat_from_mrp(sigma: np.ndarray) -> np.ndarray:
+    """MRP (sigma) to scalar-first quaternion."""
+    s = np.asarray(sigma, dtype=float).reshape(3)
+    return quat_normalize(np.asarray(rbk.MRP2EP(s), dtype=float))
 
 
 def angle_between(a: np.ndarray, b: np.ndarray) -> float:

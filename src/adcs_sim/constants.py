@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 
 import numpy as np
+from Basilisk.utilities import orbitalMotion
 
 
-class Mode(str, Enum):
+class Mode(StrEnum):
     DETUMBLE = "DETUMBLE"
     SUN_POINT = "SUN_POINT"
     SUN_HOLD = "SUN_HOLD"
@@ -16,15 +17,15 @@ class Mode(str, Enum):
     NADIR = "NADIR"
 
 
-class ModeSource(str, Enum):
+class ModeSource(StrEnum):
     AUTO = "auto"
     MANUAL = "manual"
 
 
-# --- Earth / orbit ---
-MU_EARTH = 3.986004418e14  # m^3/s^2
-R_EARTH = 6371.0e3  # m
-W_EARTH = 7.292115e-5  # rad/s
+# --- Earth / orbit (from Basilisk orbitalMotion) ---
+MU_EARTH = float(orbitalMotion.MU_EARTH * 1e9)  # m^3/s^2
+R_EARTH = float(orbitalMotion.REQ_EARTH * 1e3)  # m
+W_EARTH = float(orbitalMotion.OMEGA_EARTH)  # rad/s
 MAG_DIPOLE = 7.94e15  # T m^3, dipole moment
 ALTITUDE_M = 500.0e3
 INCLINATION_DEG = 51.6
@@ -113,7 +114,6 @@ class DemoConfig:
     detumble_s: float = DETUMBLE_S
     duration_s: float = DEMO_S
     seed: int = 7
-    engine: str = "auto"  # auto | bsk | pd
     scripted_tumble_s: float | None = 48.0
     sensor_noise: bool = True
     auto_modes: bool = True

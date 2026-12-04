@@ -43,7 +43,6 @@ def _earth_bg() -> np.ndarray:
 
 
 def _draw_frame(fig, fr: Frame, earth: np.ndarray, azim: float) -> None:
-    import matplotlib.pyplot as plt
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
     bg = fig.add_axes([0, 0, 1, 1])
@@ -65,7 +64,9 @@ def _draw_frame(fig, fr: Frame, earth: np.ndarray, azim: float) -> None:
         axis.set_ticks([])
     faces = _cube_faces(np.array(fr.q))
     colors = ["#1a222c", "#2a3340", "#08245c", "#0d3a88", "#e0a51a", "#d7dde6"]
-    ax.add_collection3d(Poly3DCollection(faces, facecolors=colors, edgecolors="#f2f6ff", linewidths=1.1, alpha=1.0))
+    ax.add_collection3d(
+        Poly3DCollection(faces, facecolors=colors, edgecolors="#f2f6ff", linewidths=1.1, alpha=1.0)
+    )
     rot = dcm_nb(np.array(fr.q))
     for vec, col, scale in (
         (rot[:, 0], "#ff6b6b", 0.85),
@@ -75,7 +76,9 @@ def _draw_frame(fig, fr: Frame, earth: np.ndarray, azim: float) -> None:
         ax.plot([0, vec[0] * scale], [0, vec[1] * scale], [0, vec[2] * scale], color=col, lw=3.0)
     sun_b = np.array(fr.sun_b, dtype=float)
     sun_n = rot @ (sun_b / (np.linalg.norm(sun_b) + 1e-9))
-    ax.plot([0, sun_n[0] * 1.15], [0, sun_n[1] * 1.15], [0, sun_n[2] * 1.15], color="#ffd43b", lw=2.6)
+    ax.plot(
+        [0, sun_n[0] * 1.15], [0, sun_n[1] * 1.15], [0, sun_n[2] * 1.15], color="#ffd43b", lw=2.6
+    )
     tau = np.array(fr.tau_user, dtype=float)
     if np.linalg.norm(tau) > 1e-9:
         tn = rot @ (tau / (np.linalg.norm(tau) + 1e-9))
@@ -93,7 +96,9 @@ def _draw_frame(fig, fr: Frame, earth: np.ndarray, azim: float) -> None:
         mode = mode_badge(fr.mode)
     except Exception:
         mode = fr.mode
-    fig.text(0.03, 0.94, "ADCS CubeSat 2U  ·  LEO 500 km", color="#e8f1ff", fontsize=17, weight="bold")
+    fig.text(
+        0.03, 0.94, "ADCS CubeSat 2U  ·  LEO 500 km", color="#e8f1ff", fontsize=17, weight="bold"
+    )
     fig.text(
         0.03,
         0.89,
@@ -102,7 +107,13 @@ def _draw_frame(fig, fr: Frame, earth: np.ndarray, azim: float) -> None:
         fontsize=11,
         bbox={"facecolor": "#050814", "alpha": 0.55, "pad": 6, "edgecolor": "none"},
     )
-    fig.text(0.03, 0.05, "RGB = eixos do corpo    amarelo = Sol    laranja = τ distúrbio    +Z dourado = face solar", color="#c5d4ea", fontsize=10)
+    fig.text(
+        0.03,
+        0.05,
+        "RGB = eixos do corpo    amarelo = Sol    laranja = τ distúrbio    +Z dourado = face solar",
+        color="#c5d4ea",
+        fontsize=10,
+    )
 
 
 def save_scene_stills(frames: list[Frame], out_dir: Path) -> list[Path]:
@@ -182,8 +193,19 @@ def save_preview_video(frames: list[Frame], out_path: Path, fps: int = 16) -> Pa
         out_path.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
             [
-                "ffmpeg", "-y", "-framerate", str(fps), "-i", str(tdir / "f%04d.png"),
-                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "22", str(out_path),
+                "ffmpeg",
+                "-y",
+                "-framerate",
+                str(fps),
+                "-i",
+                str(tdir / "f%04d.png"),
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-crf",
+                "22",
+                str(out_path),
             ],
             check=True,
             stdout=subprocess.DEVNULL,

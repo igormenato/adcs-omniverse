@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 
 def bind_carb_keyboard(on_key: Callable[[str, bool], None]) -> object | None:
@@ -144,6 +144,8 @@ def bind_carb_mouse(on_drag) -> object | None:
                 x, y = input_iface.get_mouse_coords_pixel(mouse)
             except Exception:
                 return 0.0, 0.0
+        if y is None:
+            return 0.0, 0.0
         return float(x), float(y)
 
     def handler(event, *args, **kwargs):

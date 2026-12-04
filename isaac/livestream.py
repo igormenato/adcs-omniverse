@@ -11,12 +11,10 @@ import os
 import socket
 import sys
 
-
 SIGNAL_PORT = 49100
 STREAM_PORT = 47998
 CLIENT_DOCS = (
-    "https://docs.isaacsim.omniverse.nvidia.com/latest/installation/"
-    "manual_livestream_clients.html"
+    "https://docs.isaacsim.omniverse.nvidia.com/latest/installation/manual_livestream_clients.html"
 )
 
 
@@ -32,7 +30,9 @@ def local_ip() -> str:
 
 
 def public_ip(cli_value: str | None = None) -> str | None:
-    raw = (cli_value or os.environ.get("PUBLIC_IP") or os.environ.get("OMNI_LIVESTREAM_IP") or "").strip()
+    raw = (
+        cli_value or os.environ.get("PUBLIC_IP") or os.environ.get("OMNI_LIVESTREAM_IP") or ""
+    ).strip()
     return raw or None
 
 

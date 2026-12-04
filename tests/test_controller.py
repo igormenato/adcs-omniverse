@@ -1,4 +1,4 @@
-"""Closed-loop: detumble kills rates; sun-point reduces sun error; PD fallback works."""
+"""Closed-loop: detumble kills rates; sun-point reduces sun error; tumble rejected."""
 
 from __future__ import annotations
 
@@ -14,18 +14,20 @@ from adcs_sim.constants import DemoConfig, Mode
 from adcs_sim.simulation import AdcsSimulation
 
 
-def test_detumble_reduces_rate_pd():
-    cfg = DemoConfig(engine="pd", detumble_s=40.0, duration_s=25.0, sensor_noise=False, scripted_tumble_s=None)
+def test_detumble_reduces_rate():
+    cfg = DemoConfig(detumble_s=40.0, duration_s=25.0, sensor_noise=False, scripted_tumble_s=None)
     sim = AdcsSimulation(cfg)
     w0 = float(np.linalg.norm(sim.omega))
     sim.run(duration_s=20.0, log_hz=5.0)
     w1 = float(np.linalg.norm(sim.omega))
-    assert sim.engine_name == "pd"
+    assert sim.engine_name == "bsk"
     assert w1 < 0.4 * w0
 
 
 def test_sun_point_reduces_error_auto():
-    cfg = DemoConfig(engine="auto", detumble_s=8.0, duration_s=28.0, sensor_noise=False, scripted_tumble_s=None, seed=3)
+    cfg = DemoConfig(
+        detumble_s=8.0, duration_s=28.0, sensor_noise=False, scripted_tumble_s=None, seed=3
+    )
     sim = AdcsSimulation(cfg)
     frames = sim.run(duration_s=28.0, log_hz=5.0)
     mid = [f.sun_err_deg for f in frames if 8.0 <= f.t <= 10.0]
@@ -35,8 +37,8 @@ def test_sun_point_reduces_error_auto():
     assert sim.mode is Mode.SUN_POINT
 
 
-def test_user_tumble_then_reject_pd():
-    cfg = DemoConfig(engine="pd", detumble_s=100.0, duration_s=12.0, sensor_noise=False, scripted_tumble_s=None)
+def test_user_tumble_then_reject():
+    cfg = DemoConfig(detumble_s=100.0, duration_s=12.0, sensor_noise=False, scripted_tumble_s=None)
     sim = AdcsSimulation(cfg)
     sim.run(duration_s=4.0, log_hz=5.0)
     w_before = float(np.linalg.norm(sim.omega))
@@ -50,10 +52,10 @@ def test_user_tumble_then_reject_pd():
 
 
 if __name__ == "__main__":
-    test_detumble_reduces_rate_pd()
-    print("ok detumble pd")
+    test_detumble_reduces_rate()
+    print("ok detumble bsk")
     test_sun_point_reduces_error_auto()
     print("ok sun-point auto")
-    test_user_tumble_then_reject_pd()
+    test_user_tumble_then_reject()
     print("ok tumble reject")
     print("ALL PASS")

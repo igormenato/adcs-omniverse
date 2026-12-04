@@ -27,9 +27,8 @@ ASSETS = ROOT / "assets"
 
 
 class SimServer:
-    def __init__(self, engine: str, scripted: bool):
+    def __init__(self, scripted: bool):
         cfg = DemoConfig(
-            engine=engine,
             duration_s=1e9,
             scripted_tumble_s=48.0 if scripted else None,
         )
@@ -73,10 +72,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.sim = sim
         super().__init__(*args, directory=str(WEB), **kwargs)
 
-    def log_message(self, fmt: str, *args) -> None:
+    def log_message(self, format: str, *args, **kwargs) -> None:
         if self.path.startswith("/api/"):
             return
-        super().log_message(fmt, *args)
+        super().log_message(format, *args)
 
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-store")
@@ -94,7 +93,12 @@ class Handler(SimpleHTTPRequestHandler):
             info = mesh_info(ROOT)
             payload = {"url": None, "suffix": None, "name": None}
             if info is not None:
-                payload = {"url": info.url, "suffix": info.suffix, "name": info.path.name, "web_ok": info.web_ok}
+                payload = {
+                    "url": info.url,
+                    "suffix": info.suffix,
+                    "name": info.path.name,
+                    "web_ok": info.web_ok,
+                }
             body = json.dumps(payload).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -120,7 +124,11 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_error(404)
                 return
             data = fp.read_bytes()
-            ctype = "image/jpeg" if fp.suffix.lower() in {".jpg", ".jpeg"} else "application/octet-stream"
+            ctype = (
+                "image/jpeg"
+                if fp.suffix.lower() in {".jpg", ".jpeg"}
+                else "application/octet-stream"
+            )
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
@@ -152,11 +160,10 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8060)
-    p.add_argument("--engine", default="auto", choices=["auto", "bsk", "pd"])
     p.add_argument("--no-scripted-tumble", action="store_true")
     args = p.parse_args()
 
-    sim = SimServer(args.engine, scripted=not args.no_scripted_tumble)
+    sim = SimServer(scripted=not args.no_scripted_tumble)
     sim.start()
     print(f"[adcs] FSW: {sim.sim.engine_label}")
     print(f"[adcs] Abrir http://{args.host}:{args.port}/")
@@ -170,7 +177,11 @@ def main() -> int:
         sim.running = False
         httpd.server_close()
         try:
-            dump_json([sim.sim.snapshot()], ROOT / "output" / "last_frame.json", {"engine": sim.sim.engine_name})
+            dump_json(
+                [sim.sim.snapshot()],
+                ROOT / "output" / "last_frame.json",
+                {"engine": sim.sim.engine_name},
+            )
         except Exception:
             pass
     return 0

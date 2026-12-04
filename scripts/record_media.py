@@ -37,7 +37,14 @@ def main() -> int:
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
     server = subprocess.Popen(
-        [sys.executable, str(ROOT / "fallback" / "serve.py"), "--host", "127.0.0.1", "--port", port, "--engine", "auto"],
+        [
+            sys.executable,
+            str(ROOT / "fallback" / "serve.py"),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            port,
+        ],
         cwd=str(ROOT),
         env=env,
         stdout=subprocess.DEVNULL,
@@ -45,7 +52,11 @@ def main() -> int:
     )
     try:
         time.sleep(2.0)
-        chrome = shutil.which("google-chrome") or shutil.which("google-chrome-stable") or shutil.which("chromium")
+        chrome = (
+            shutil.which("google-chrome")
+            or shutil.which("google-chrome-stable")
+            or shutil.which("chromium")
+        )
         if not chrome:
             print("chrome not found; keeping plots only")
             return 0
@@ -64,7 +75,7 @@ def main() -> int:
         time.sleep(6.0)
         display = os.environ.get("DISPLAY", ":1")
         # stills
-        for i, tag in enumerate(("detumble", "hud", "tumble"), start=1):
+        for tag in ("detumble", "hud", "tumble"):
             png = STORE / f"scene_{tag}.png"
             if shutil.which("import"):
                 subprocess.run(["import", "-window", "root", str(png)], check=False)
@@ -73,8 +84,17 @@ def main() -> int:
             else:
                 subprocess.run(
                     [
-                        "ffmpeg", "-y", "-f", "x11grab", "-video_size", "1600x900",
-                        "-i", f"{display}.0+40,40", "-frames:v", "1", str(png),
+                        "ffmpeg",
+                        "-y",
+                        "-f",
+                        "x11grab",
+                        "-video_size",
+                        "1600x900",
+                        "-i",
+                        f"{display}.0+40,40",
+                        "-frames:v",
+                        "1",
+                        str(png),
                     ],
                     check=False,
                     stdout=subprocess.DEVNULL,
@@ -87,9 +107,24 @@ def main() -> int:
         mp4 = STORE / "adcs_demo.mp4"
         subprocess.run(
             [
-                "ffmpeg", "-y", "-f", "x11grab", "-video_size", "1600x900",
-                "-framerate", "30", "-i", f"{display}.0+40,40",
-                "-t", "18", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23",
+                "ffmpeg",
+                "-y",
+                "-f",
+                "x11grab",
+                "-video_size",
+                "1600x900",
+                "-framerate",
+                "30",
+                "-i",
+                f"{display}.0+40,40",
+                "-t",
+                "18",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-crf",
+                "23",
                 str(mp4),
             ],
             check=False,

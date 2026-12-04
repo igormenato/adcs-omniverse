@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import numpy as np
 
 from adcs_sim.camera import PRESETS
 from adcs_sim.commands import apply_input
-from adcs_sim.constants import Mode, TORQUE_LEVEL_ORDER
+from adcs_sim.constants import TORQUE_LEVEL_ORDER, Mode
 from adcs_sim.hud_copy import (
+    BANNER_DUMP_EN,
+    BANNER_DUMP_PT,
     BANNER_ECLIPSE_EN,
     BANNER_ECLIPSE_PT,
     BANNER_HIT_EN,
@@ -18,8 +20,6 @@ from adcs_sim.hud_copy import (
     BANNER_IDLE_PT,
     BANNER_PAUSE_EN,
     BANNER_PAUSE_PT,
-    BANNER_DUMP_EN,
-    BANNER_DUMP_PT,
     BANNER_SAT_EN,
     BANNER_SAT_PT,
     MAIS_PT,
@@ -30,7 +30,6 @@ from adcs_sim.hud_copy import (
     mode_badge,
     source_badge,
 )
-
 
 INK = 0xFFF4F6F8
 MUTED = 0xFFC8CED8
@@ -138,21 +137,38 @@ class TelemetryHud:
                     ui.Spacer(height=6)
                     ui.Label("Distúrbio — 1–3 / T", style={"font_size": 14, "color": WARN})
                     with ui.HStack(height=32):
-                        ui.Button("+X (1)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 0, "sign": 1}))
-                        ui.Button("+Y (2)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 1, "sign": 1}))
-                        ui.Button("+Z (3)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 2, "sign": 1}))
-                    ui.Button("T  Tumble", clicked_fn=lambda: self._cmd({"type": "tumble"}), height=34)
+                        ui.Button(
+                            "+X (1)",
+                            clicked_fn=lambda: self._cmd({"type": "axis", "axis": 0, "sign": 1}),
+                        )
+                        ui.Button(
+                            "+Y (2)",
+                            clicked_fn=lambda: self._cmd({"type": "axis", "axis": 1, "sign": 1}),
+                        )
+                        ui.Button(
+                            "+Z (3)",
+                            clicked_fn=lambda: self._cmd({"type": "axis", "axis": 2, "sign": 1}),
+                        )
+                    ui.Button(
+                        "T  Tumble", clicked_fn=lambda: self._cmd({"type": "tumble"}), height=34
+                    )
                     ui.Spacer(height=6)
                     ui.Label("Câmera", style=META)
                     with ui.HStack(height=32):
                         for p in PRESETS:
                             ui.Button(
                                 p.label_en,
-                                clicked_fn=lambda pid=p.id: self._cmd({"type": "camera", "preset": pid}),
+                                clicked_fn=lambda pid=p.id: self._cmd(
+                                    {"type": "camera", "preset": pid}
+                                ),
                             )
-                    ui.Button("Esc Reset", clicked_fn=lambda: self._cmd({"type": "reset"}), height=34)
+                    ui.Button(
+                        "Esc Reset", clicked_fn=lambda: self._cmd({"type": "reset"}), height=34
+                    )
                     ui.Spacer(height=8)
-                    self._more_frame = ui.CollapsableFrame(f"{MAIS_PT}  (M)", collapsed=True, height=0)
+                    self._more_frame = ui.CollapsableFrame(
+                        f"{MAIS_PT}  (M)", collapsed=True, height=0
+                    )
                     try:
                         self._more_frame.set_collapsed_changed_fn(self._on_more_collapsed)
                     except Exception:
@@ -167,22 +183,48 @@ class TelemetryHud:
                             with ui.HStack(height=32):
                                 ui.Button(
                                     "H Hold",
-                                    clicked_fn=lambda: self._cmd({"type": "mode", "mode": "SUN_HOLD"}),
+                                    clicked_fn=lambda: self._cmd(
+                                        {"type": "mode", "mode": "SUN_HOLD"}
+                                    ),
                                 )
                                 ui.Button(
                                     "R Rate",
-                                    clicked_fn=lambda: self._cmd({"type": "mode", "mode": "RATE_HOLD"}),
+                                    clicked_fn=lambda: self._cmd(
+                                        {"type": "mode", "mode": "RATE_HOLD"}
+                                    ),
                                 )
                                 ui.Button(
                                     "N Nadir",
                                     clicked_fn=lambda: self._cmd({"type": "mode", "mode": "NADIR"}),
                                 )
                             with ui.HStack(height=32):
-                                ui.Button("−X (4)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 0, "sign": -1}))
-                                ui.Button("−Y (5)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 1, "sign": -1}))
-                                ui.Button("−Z (6)", clicked_fn=lambda: self._cmd({"type": "axis", "axis": 2, "sign": -1}))
-                            ui.Button("Pulso +Y", clicked_fn=lambda: self._cmd({"type": "pulse", "axis": 1, "sign": 1}))
-                            ui.Button("Soltar torque", clicked_fn=lambda: self._cmd({"type": "release"}))
+                                ui.Button(
+                                    "−X (4)",
+                                    clicked_fn=lambda: self._cmd(
+                                        {"type": "axis", "axis": 0, "sign": -1}
+                                    ),
+                                )
+                                ui.Button(
+                                    "−Y (5)",
+                                    clicked_fn=lambda: self._cmd(
+                                        {"type": "axis", "axis": 1, "sign": -1}
+                                    ),
+                                )
+                                ui.Button(
+                                    "−Z (6)",
+                                    clicked_fn=lambda: self._cmd(
+                                        {"type": "axis", "axis": 2, "sign": -1}
+                                    ),
+                                )
+                            ui.Button(
+                                "Pulso +Y",
+                                clicked_fn=lambda: self._cmd(
+                                    {"type": "pulse", "axis": 1, "sign": 1}
+                                ),
+                            )
+                            ui.Button(
+                                "Soltar torque", clicked_fn=lambda: self._cmd({"type": "release"})
+                            )
                             with ui.HStack(height=32):
                                 for lv in TORQUE_LEVEL_ORDER:
                                     ui.Button(
@@ -192,12 +234,22 @@ class TelemetryHud:
                                         ),
                                     )
                             with ui.HStack(height=32):
-                                ui.Button("I Ruído", clicked_fn=lambda: self._cmd({"type": "noise"}))
-                                ui.Button("P Pausa", clicked_fn=lambda: self._cmd({"type": "pause"}))
-                                ui.Button("W RW", clicked_fn=lambda: self._cmd({"type": "wheels_reset"}))
+                                ui.Button(
+                                    "I Ruído", clicked_fn=lambda: self._cmd({"type": "noise"})
+                                )
+                                ui.Button(
+                                    "P Pausa", clicked_fn=lambda: self._cmd({"type": "pause"})
+                                )
+                                ui.Button(
+                                    "W RW", clicked_fn=lambda: self._cmd({"type": "wheels_reset"})
+                                )
                             with ui.HStack(height=32):
-                                ui.Button("E Eclipse", clicked_fn=lambda: self._cmd({"type": "eclipse"}))
-                                ui.Button("L Aula", clicked_fn=lambda: self._cmd({"type": "lesson"}))
+                                ui.Button(
+                                    "E Eclipse", clicked_fn=lambda: self._cmd({"type": "eclipse"})
+                                )
+                                ui.Button(
+                                    "L Aula", clicked_fn=lambda: self._cmd({"type": "lesson"})
+                                )
                     lab("lesson", "")
                     lab("help", keys_help_line(more=False), META)
 
@@ -253,7 +305,7 @@ class TelemetryHud:
             "sat": f"RW: {sat_txt}",
             "mtq": f"MTQ = {_fmt_vec(frame.mtq_am2 or [0, 0, 0], 2)} A·m²"
             + ("  DUMP" if frame.mtq_dumping else ""),
-            "tau": f"τ = {_fmt_vec(np.array(frame.tau_user)*1e3)} mN·m  ({axes})",
+            "tau": f"τ = {_fmt_vec(np.array(frame.tau_user) * 1e3)} mN·m  ({axes})",
             "noise": f"Ruído: {noise}",
             "level": f"Nível: {TORQUE_PT_EN.get(frame.torque_level, (frame.torque_level, ''))[0]}",
             "cam": f"Câmera: {camera_badge(frame.camera)}",

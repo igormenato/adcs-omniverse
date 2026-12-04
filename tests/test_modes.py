@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -17,7 +18,7 @@ from adcs_sim.telemetry import nadir_error_deg
 
 
 def _quiet_cfg(**kw) -> DemoConfig:
-    base = dict(engine="pd", sensor_noise=False, scripted_tumble_s=None, seed=3)
+    base: dict[str, Any] = dict(sensor_noise=False, scripted_tumble_s=None, seed=3)
     base.update(kw)
     return DemoConfig(**base)
 
@@ -47,7 +48,7 @@ def test_sun_hold_reduces_sun_error():
 
 def test_rate_hold_keeps_commanded_rate():
     sim = AdcsSimulation(_quiet_cfg(detumble_s=100.0, duration_s=8.0))
-    sim.omega = np.deg2rad(np.array([6.0, -2.0, 1.0]))
+    sim.set_state(omega=np.deg2rad(np.array([6.0, -2.0, 1.0])))
     sim.set_mode(Mode.RATE_HOLD)
     cmd = sim.omega_hold.copy()
     sim.run(duration_s=4.0, log_hz=5.0)
@@ -82,9 +83,8 @@ def test_auto_then_manual_then_auto():
 def test_rw_speed_saturation_flags():
     sim = AdcsSimulation(_quiet_cfg(detumble_s=100.0))
     wmax = sim.vehicle.rw_rpm_max * 2.0 * np.pi / 60.0
-    sim.wheels.omega[:] = wmax * 0.99
-    tau, _h = sim.wheels.apply(np.array([sim.vehicle.rw_u_max] * 3), sim.dt)
-    del tau
+    sim.set_state(rw_speed=np.full(3, wmax * 0.99))
+    sim.step()
     assert bool(sim.wheels.saturated().any())
     fr = sim.snapshot()
     assert fr.rw_any_sat
@@ -113,7 +113,7 @@ def test_reset_demo_returns_to_auto_tumble():
     sim = AdcsSimulation(_quiet_cfg(detumble_s=30.0))
     sim.run(duration_s=2.0, log_hz=2.0)
     sim.set_mode(Mode.NADIR)
-    sim.omega = np.array([4.0, 4.0, 4.0])
+    sim.set_state(omega=np.array([4.0, 4.0, 4.0]))
     apply_input(sim, {"type": "reset"})
     assert sim.mode_source is ModeSource.AUTO
     assert sim.mode is Mode.DETUMBLE
@@ -136,7 +136,7 @@ def test_commands_camera_and_torque_level():
 
 if __name__ == "__main__":
     test_sun_point_pd_reduces_error()
-    print("ok sun-point pd")
+    print("ok sun-point bsk")
     test_sun_hold_reduces_sun_error()
     print("ok sun hold")
     test_rate_hold_keeps_commanded_rate()

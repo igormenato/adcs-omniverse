@@ -52,7 +52,7 @@ def save_telemetry_plots(frames: list[Frame], out_dir: Path) -> list[Path]:
             if mode[i] != mode[i - 1]:
                 switches.append(i)
         switches.append(len(mode) - 1)
-        for a, b in zip(switches, switches[1:]):
+        for a, b in zip(switches, switches[1:], strict=False):
             color = mode_colors.get(mode[a], "#14331f")
             ax.axvspan(t[a], t[b], color=color, alpha=0.55, lw=0)
 
@@ -69,7 +69,7 @@ def save_telemetry_plots(frames: list[Frame], out_dir: Path) -> list[Path]:
         (err.reshape(-1, 1), ["∠(Sol, +Z)"], 1.0),
         (tau * 1e3, ["τx", "τy", "τz"], 1.0),
     ]
-    for ax, title, (data, labels, _) in zip(axes, titles, series):
+    for ax, title, (data, labels, _) in zip(axes, titles, series, strict=True):
         _mode_bands(ax)
         for i, lab in enumerate(labels):
             ax.plot(t, data[:, i], color=colors[i % 3], lw=1.6, label=lab)

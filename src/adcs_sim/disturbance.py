@@ -10,7 +10,6 @@ from adcs_sim.camera import frame_for_preset
 from adcs_sim.constants import TORQUE_LEVELS, TUMBLE_IMPULSE_DPS, USER_TORQUE_NM
 from adcs_sim.math_so3 import normalize, rotate_n_to_b
 
-
 # Keyboard map shared with Isaac overlay and the web HUD.
 # Hold 1/2/3 → +X/+Y/+Z body torque; 4/5/6 → negative; T → random tumble.
 KEY_PLUS = {"1": 0, "2": 1, "3": 2}

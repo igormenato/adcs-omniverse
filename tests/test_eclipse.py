@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -18,7 +19,7 @@ from adcs_sim.simulation import AdcsSimulation
 
 
 def _cfg(**kw) -> DemoConfig:
-    base = dict(engine="pd", sensor_noise=False, scripted_tumble_s=None, seed=3)
+    base: dict[str, Any] = dict(sensor_noise=False, scripted_tumble_s=None, seed=3)
     base.update(kw)
     return DemoConfig(**base)
 
@@ -66,7 +67,7 @@ def test_sun_point_holds_rate_in_umbra():
     sim.run(duration_s=2.0, log_hz=5.0)
     sim.set_mode(Mode.SUN_POINT)
     sim.run(duration_s=8.0, log_hz=5.0)
-    sim.omega = np.deg2rad(np.array([4.0, -3.0, 2.0]))
+    sim.set_state(omega=np.deg2rad(np.array([4.0, -3.0, 2.0])))
     sim.jump_eclipse(True)
     w0 = float(np.linalg.norm(sim.omega))
     sim.run(duration_s=6.0, log_hz=5.0)
@@ -79,7 +80,7 @@ def test_sun_point_holds_rate_in_umbra():
 
 def test_drag_torque_then_adcs_recovers():
     sim = AdcsSimulation(_cfg(detumble_s=100.0))
-    sim.omega[:] = 0.0
+    sim.set_state(omega=np.zeros(3))
     sim.set_mode(Mode.DETUMBLE)
     apply_input(sim, {"type": "drag", "body": [0.0, 1.0, 0.0], "pressed": True})
     sim.run(duration_s=0.6, log_hz=10.0)

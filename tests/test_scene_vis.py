@@ -11,13 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.camera import frame_for_preset, sun_disk_frame
-from adcs_sim.constants import R_EARTH
+from adcs_sim.constants import R_EARTH, DemoConfig
 from adcs_sim.environment import sun_eci
 from adcs_sim.math_so3 import normalize
 from adcs_sim.orbit import rv_eci
 from adcs_sim.scene_vis import SUN_DISTANCE_VIS, eclipse_fraction, sun_visual_pos
 from adcs_sim.simulation import AdcsSimulation
-from adcs_sim.constants import DemoConfig
 
 
 def test_dayside_is_not_eclipse():
@@ -61,7 +60,7 @@ def test_visual_sun_stays_beyond_earth():
 
 def test_demo_window_does_not_change_adcs_sun():
     """Lighting helpers must not alter closed-loop sun / rates."""
-    cfg = DemoConfig(engine="pd", duration_s=2.0, sensor_noise=False, scripted_tumble_s=None)
+    cfg = DemoConfig(duration_s=2.0, sensor_noise=False, scripted_tumble_s=None)
     sim = AdcsSimulation(cfg)
     q0 = sim.q.copy()
     w0 = sim.omega.copy()
