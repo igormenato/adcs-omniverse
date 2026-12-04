@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.constants import CubeSat2U, DemoConfig
 from adcs_sim.math_so3 import dcm_nb, quat_normalize
@@ -42,8 +40,3 @@ def test_no_torque_preserves_angular_momentum():
     assert float(np.linalg.norm(h_n1 - h_n0)) / float(np.linalg.norm(h_n0)) < 1e-8
     # RK4 conserves |h| to round-off; wheel friction dissipates a little energy.
     assert abs(ke1 - ke0) / ke0 < 1e-4
-
-
-if __name__ == "__main__":
-    test_no_torque_preserves_angular_momentum()
-    print("ok dynamics")

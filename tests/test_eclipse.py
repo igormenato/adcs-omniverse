@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.commands import apply_input, handle_key
 from adcs_sim.constants import DemoConfig, Mode
@@ -148,25 +146,3 @@ def test_reset_clears_eclipse_drag_lesson():
     assert sim.camera_preset == "chase"
     sim.step()
     assert sim.snapshot().eclipse < 0.05
-
-
-if __name__ == "__main__":
-    test_dayside_css_valid()
-    print("ok dayside")
-    test_jump_eclipse_darkens_css()
-    print("ok eclipse css")
-    test_key_e_toggles_eclipse()
-    print("ok key e")
-    test_sun_point_holds_rate_in_umbra()
-    print("ok umbra hold")
-    test_drag_torque_then_adcs_recovers()
-    print("ok drag recover")
-    test_keys_help_orbit_vs_torque()
-    print("ok keys help")
-    test_lesson_beats_cover_two_minutes()
-    print("ok lesson copy")
-    test_lesson_auto_jumps_eclipse()
-    print("ok lesson eclipse")
-    test_reset_clears_eclipse_drag_lesson()
-    print("ok reset")
-    print("ALL PASS")

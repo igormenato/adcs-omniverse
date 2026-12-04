@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.commands import apply_input, handle_key
 from adcs_sim.constants import DemoConfig, Mode, ModeSource
@@ -132,25 +130,3 @@ def test_commands_camera_and_torque_level():
     assert sim.user.level == "med"
     apply_input(sim, {"type": "mode", "mode": "SUN_HOLD"})
     assert sim.mode is Mode.SUN_HOLD
-
-
-if __name__ == "__main__":
-    test_sun_point_pd_reduces_error()
-    print("ok sun-point bsk")
-    test_sun_hold_reduces_sun_error()
-    print("ok sun hold")
-    test_rate_hold_keeps_commanded_rate()
-    print("ok rate hold")
-    test_nadir_lite_reduces_nadir_error()
-    print("ok nadir")
-    test_auto_then_manual_then_auto()
-    print("ok auto/manual")
-    test_rw_speed_saturation_flags()
-    print("ok rw sat")
-    test_sensor_noise_toggle_and_pause()
-    print("ok noise/pause")
-    test_reset_demo_returns_to_auto_tumble()
-    print("ok reset")
-    test_commands_camera_and_torque_level()
-    print("ok commands")
-    print("ALL PASS")

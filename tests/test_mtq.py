@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.commands import handle_key
 from adcs_sim.constants import DemoConfig, Mode
@@ -99,17 +97,3 @@ def test_esc_reset_clears_mtq_and_wheels():
     assert float(np.linalg.norm(sim.mtq.m)) < 1e-12
     assert not sim.mtq.dumping
     assert sim.t < 1e-9
-
-
-if __name__ == "__main__":
-    test_key_repeat_does_not_latch_torque()
-    print("ok key repeat")
-    test_hold_then_release_clears_user_torque()
-    print("ok hold release")
-    test_mtq_dumps_saturated_wheels()
-    print("ok mtq dump")
-    test_hold_1_then_mtq_recovers()
-    print("ok hold 1 mtq")
-    test_esc_reset_clears_mtq_and_wheels()
-    print("ok esc reset")
-    print("ALL PASS")

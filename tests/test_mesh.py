@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.mesh import find_cubesat_mesh, scale_to_2u, unit_scale_from_longest
 
@@ -36,11 +34,3 @@ def test_cm_becomes_2u():
 def test_meters_unchanged():
     s = scale_to_2u([-0.05, -0.05, -0.10], [0.05, 0.05, 0.10])
     assert abs(s - 1.0) < 1e-9
-
-
-if __name__ == "__main__":
-    test_priority_prefers_usd()
-    test_mm_becomes_2u()
-    test_cm_becomes_2u()
-    test_meters_unchanged()
-    print("ok mesh")

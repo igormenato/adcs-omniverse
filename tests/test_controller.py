@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.constants import DemoConfig, Mode
 from adcs_sim.simulation import AdcsSimulation
@@ -49,13 +47,3 @@ def test_user_tumble_then_reject():
     w_after = float(np.linalg.norm(sim.omega))
     assert w_hit > w_before + np.deg2rad(8.0)
     assert w_after < 0.6 * w_hit
-
-
-if __name__ == "__main__":
-    test_detumble_reduces_rate()
-    print("ok detumble bsk")
-    test_sun_point_reduces_error_auto()
-    print("ok sun-point auto")
-    test_user_tumble_then_reject()
-    print("ok tumble reject")
-    print("ALL PASS")

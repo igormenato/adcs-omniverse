@@ -269,23 +269,16 @@ assets/CUBESAT.md          # como substituir o placeholder
 
 ```bash
 uv python install && uv sync   # .python-version → 3.12 (mesmo com downloads=manual)
-uv run python tests/test_controller.py
-uv run python tests/test_modes.py
-uv run python tests/test_eclipse.py
-uv run python tests/test_dynamics.py
-uv run python tests/test_mesh.py
-uv run python tests/test_mtq.py
-uv run python tests/test_scene_vis.py
-uv run python tests/test_bsk_fsw.py
-uv run python tests/test_hud_class.py
+uv run pytest                  # 53 testes; 1 skip se ffmpeg não estiver no PATH
 ```
 
-## Desenvolvimento — Ruff + ty
+## Desenvolvimento — pytest, Ruff + ty
 
-`ruff` (lint + format) e `ty` (type check) vêm no grupo `dev` do `pyproject.toml` e
-são instalados pelo `uv sync`. Configuração: `[tool.ruff]` / `[tool.ty]` no próprio
-`pyproject.toml` (Basilisk é SWIG — `ty` trata os payloads como `Any`; módulos
-Isaac/Omni/pxr ficam liberados porque só existem dentro do simulador).
+`pytest`, `ruff` (lint + format) e `ty` (type check) vêm no grupo `dev` do
+`pyproject.toml` e são instalados pelo `uv sync`. Configuração: `[tool.pytest.ini_options]`,
+`[tool.ruff]` e `[tool.ty]` no próprio `pyproject.toml` (Basilisk é SWIG — `ty`
+trata os payloads como `Any`; módulos Isaac/Omni/pxr ficam liberados porque só
+existem dentro do simulador).
 
 ```bash
 uv run ruff check .          # lint (E4/E7/E9/F/I/B/UP)
@@ -294,5 +287,4 @@ uv run ruff format --check . # CI: falha se algo mudaria
 uv run ty check              # type check
 ```
 
-Os testes são scripts standalone (não precisam de pytest). `test_hud_class.py`
-pula o stitch de vídeo se `ffmpeg` não estiver no `PATH`.
+`test_hud_class.py` pula o stitch de vídeo se `ffmpeg` não estiver no `PATH`.

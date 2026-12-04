@@ -188,7 +188,7 @@ if ($SkipIsaac) {
     Write-Step "Skipping Isaac Sim (-SkipIsaac)."
     Write-Step "Next steps:"
     Write-Host "  .\run_fallback.ps1"
-    Write-Host "  uv run --no-sync python tests\test_controller.py"
+    Write-Host "  uv run pytest"
     exit 0
 }
 
@@ -255,4 +255,4 @@ Write-Host "  .\run_demo.ps1"
 Write-Host "  .\run_demo.ps1 --record"
 Write-Host "  .\run_demo.ps1 --livestream"
 Write-Host "  .\run_fallback.ps1"
-Write-Host "  uv run --no-sync python tests\test_controller.py"
+Write-Host "  uv run pytest"

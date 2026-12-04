@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.camera import frame_for_preset, sun_disk_frame
 from adcs_sim.constants import R_EARTH, DemoConfig
@@ -71,13 +69,3 @@ def test_demo_window_does_not_change_adcs_sun():
     assert np.allclose(sim.q, q0)
     assert np.allclose(sim.omega, w0)
     assert np.allclose(sun_eci(0.0), sun0)
-
-
-if __name__ == "__main__":
-    test_dayside_is_not_eclipse()
-    test_umbra_when_earth_blocks_sun()
-    test_penumbra_soft_edge()
-    test_sun_disk_frame_looks_at_sun()
-    test_visual_sun_stays_beyond_earth()
-    test_demo_window_does_not_change_adcs_sun()
-    print("ok scene_vis")

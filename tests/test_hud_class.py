@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import shutil
-import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT))
 
 from PIL import Image
 
@@ -95,11 +94,10 @@ def test_record_cli_flags():
     assert c.public_ip == "203.0.113.9"
 
 
-def test_stitch_png_sequence(tmp_path: Path | None = None):
+def test_stitch_png_sequence(tmp_path: Path):
     if shutil.which("ffmpeg") is None:
-        print("skip stitch: ffmpeg not on PATH")
-        return
-    out_dir = Path(tmp_path) if tmp_path is not None else ROOT / "output" / "_hud_class_frames"
+        pytest.skip("ffmpeg not on PATH")
+    out_dir = tmp_path
     out_dir.mkdir(parents=True, exist_ok=True)
     for i in range(1, 4):
         Image.new("RGB", (64, 48), (i * 40, 20, 80)).save(out_dir / f"f{i:04d}.png")
@@ -108,19 +106,3 @@ def test_stitch_png_sequence(tmp_path: Path | None = None):
     assert got is not None
     assert got.is_file()
     assert got.stat().st_size > 64
-
-
-if __name__ == "__main__":
-    test_class_keys_hide_extras()
-    print("ok class keys")
-    test_mais_command_is_ui_only()
-    print("ok mais")
-    test_class_keys_still_drive_sim()
-    print("ok class keys drive")
-    test_web_marks_class_vs_mais()
-    print("ok web marks")
-    test_record_cli_flags()
-    print("ok record cli")
-    test_stitch_png_sequence()
-    print("ok stitch")
-    print("ALL PASS")

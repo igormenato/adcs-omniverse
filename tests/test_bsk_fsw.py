@@ -9,7 +9,6 @@ from typing import Any
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 
 from adcs_sim.commands import handle_key
 from adcs_sim.constants import CubeSat2U, DemoConfig, Mode
@@ -177,29 +176,3 @@ def test_bsk_plant_and_nadir_hillpoint():
     e1 = sim.snapshot().nadir_err_deg
     assert e1 < 5.0
     assert e1 < e0 - 15.0
-
-
-if __name__ == "__main__":
-    test_fsw_module_is_decoupled_from_the_plant()
-    print("ok no spacecraft")
-    test_bsk_engine_selected()
-    print("ok engine")
-    test_bsk_css_wls_heading_on_dayside()
-    print("ok wls")
-    test_bsk_detumble_reduces_rate()
-    print("ok detumble")
-    test_bsk_sun_point_reduces_error()
-    print("ok sun-point")
-    test_bsk_sun_point_rate_damps_in_umbra()
-    print("ok eclipse")
-    test_bsk_hold_disturbance_leaves_wheel_stop()
-    print("ok hold desat")
-    test_bsk_mtq_dumps_saturated_wheels()
-    print("ok dump")
-    test_bsk_noisy_imu_css_still_sun_points()
-    print("ok noise")
-    test_sensor_suite_noise_on_imu_and_css()
-    print("ok imu/css noise")
-    test_bsk_plant_and_nadir_hillpoint()
-    print("ok plant + nadir hillPoint")
-    print("ALL PASS")
