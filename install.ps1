@@ -10,7 +10,7 @@ Set-Location -LiteralPath $PSScriptRoot
 
 # Two Pythons on purpose, same as install.sh:
 #   uv sync              -> repo .venv (fallback, tests, record; .python-version)
-#   .venv-isaac with pip -> Isaac Sim 4.5's own CPython 3.10 (isaacsim is not a uv dep)
+#   .venv-isaac with pip -> Isaac Sim 6.2's own CPython 3.12 (isaacsim is not a uv dep)
 
 function Write-Step {
     param([string]$Message)
@@ -106,7 +106,7 @@ if ([string]::IsNullOrWhiteSpace($IsaacSimVersion)) {
     if (-not [string]::IsNullOrEmpty($env:ISAAC_SIM_VERSION)) {
         $IsaacSimVersion = $env:ISAAC_SIM_VERSION
     } else {
-        $IsaacSimVersion = "4.5.0"
+        $IsaacSimVersion = "6.2.0.0"
     }
 }
 if ([string]::IsNullOrWhiteSpace($BskVersion)) {
@@ -120,7 +120,7 @@ if ([string]::IsNullOrWhiteSpace($BskVersion)) {
 if ([string]::IsNullOrEmpty($env:OMNI_KIT_ACCEPT_EULA)) { $env:OMNI_KIT_ACCEPT_EULA = "YES" }
 if ([string]::IsNullOrEmpty($env:NVIDIA_DRIVER_CAPABILITIES)) { $env:NVIDIA_DRIVER_CAPABILITIES = "all" }
 
-Write-Step "ADCS CubeSat 2U - Isaac Sim $IsaacSimVersion (own Python 3.10) + uv (repo)"
+Write-Step "ADCS CubeSat 2U - Isaac Sim $IsaacSimVersion (own Python 3.12) + uv (repo)"
 Write-Step "folder: $PSScriptRoot"
 
 $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
@@ -180,13 +180,9 @@ Write-Step "uv python install $PyVer (needed when python-downloads is manual)"
 & $uv python install $PyVer
 if ($LASTEXITCODE -ne 0) { Die "uv python install $PyVer failed (exit $LASTEXITCODE)." }
 
-Write-Step "uv sync - Python $PyVer (fallback, tests, record)"
+Write-Step "uv sync - Python $PyVer (fallback, tests, record; Basilisk FSW required)"
 & $uv sync
-if ($LASTEXITCODE -ne 0) {
-    Write-Warn "uv sync with Basilisk failed; retrying without bsk (in-repo PD controller)."
-    & $uv sync --no-install-package bsk
-    if ($LASTEXITCODE -ne 0) { Die "uv sync failed (exit $LASTEXITCODE)." }
-}
+if ($LASTEXITCODE -ne 0) { Die "uv sync failed (exit $LASTEXITCODE) - bsk is required." }
 
 if ($SkipIsaac) {
     Write-Step "Skipping Isaac Sim (-SkipIsaac)."
@@ -205,11 +201,11 @@ if ([string]::IsNullOrWhiteSpace($venv)) {
 $py = Join-Path $venv "Scripts\python.exe"
 
 if (-not (Test-Path -LiteralPath $py)) {
-    Write-Step "Provisioning CPython 3.10 for Isaac Sim in $venv"
-    & $uv python install 3.10
-    if ($LASTEXITCODE -ne 0) { Write-Warn "uv python install 3.10 failed (exit $LASTEXITCODE)." }
+    Write-Step "Provisioning CPython 3.12 for Isaac Sim in $venv"
+    & $uv python install 3.12
+    if ($LASTEXITCODE -ne 0) { Write-Warn "uv python install 3.12 failed (exit $LASTEXITCODE)." }
 
-    & $uv venv --python 3.10 --seed $venv
+    & $uv venv --python 3.12 --seed $venv
     if ($LASTEXITCODE -ne 0) { Write-Warn "uv venv failed (exit $LASTEXITCODE); trying the py launcher." }
 
     if (-not (Test-Path -LiteralPath $py)) {
@@ -217,21 +213,21 @@ if (-not (Test-Path -LiteralPath $py)) {
         if ($null -eq $pyLauncher) {
             Write-Warn "The Python py launcher was not found."
         } else {
-            & py -3.10 -m venv $venv
-            if ($LASTEXITCODE -ne 0) { Write-Warn "py -3.10 -m venv failed (exit $LASTEXITCODE)." }
+            & py -3.12 -m venv $venv
+            if ($LASTEXITCODE -ne 0) { Write-Warn "py -3.12 -m venv failed (exit $LASTEXITCODE)." }
         }
     }
 
     if (-not (Test-Path -LiteralPath $py)) {
-        Die "Could not create the Isaac venv at $venv. Install Python 3.10 and retry (Isaac Sim 4.x does not run on 3.11/3.12)."
+        Die "Could not create the Isaac venv at $venv. Install Python 3.12 and retry (Isaac Sim 6.x requires 3.12)."
     }
 }
 
 $isaacPyVersion = & $py -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
 if ($LASTEXITCODE -ne 0) { Die "Failed to query Python at $py (exit $LASTEXITCODE)." }
 $isaacPyVersion = ([string]$isaacPyVersion).Trim()
-if ($isaacPyVersion -ne "3.10") {
-    Die "Isaac Sim 4.5 needs Python 3.10 in this venv; found $isaacPyVersion at $py."
+if ($isaacPyVersion -ne "3.12") {
+    Die "Isaac Sim 6.2 needs Python 3.12 in this venv; found $isaacPyVersion at $py. Recreate $venv."
 }
 Write-Step "Isaac Python: $isaacPyVersion ($py)"
 
@@ -243,15 +239,12 @@ Write-Step "pip install isaacsim[all,extscache]==$IsaacSimVersion (Isaac Python,
 if ($LASTEXITCODE -ne 0) { Die "isaacsim $IsaacSimVersion install failed (exit $LASTEXITCODE)." }
 
 Write-Step "pip install numpy/matplotlib/pillow in the Isaac Python"
-& $py -m pip install "numpy>=1.26,<2.3" "matplotlib>=3.8" "pillow>=10.0"
+& $py -m pip install "numpy>=1.26,<2.5" "matplotlib>=3.8" "pillow>=10.0"
 if ($LASTEXITCODE -ne 0) { Die "numpy/matplotlib/pillow install failed (exit $LASTEXITCODE)." }
 
-Write-Step "pip install bsk==$BskVersion"
+Write-Step "pip install bsk==$BskVersion (required FSW)"
 & $py -m pip install "bsk==$BskVersion"
-if ($LASTEXITCODE -ne 0) {
-    Write-Warn "pip install bsk==$BskVersion failed in the Isaac Python (numpy/protobuf conflict is typical)."
-    Write-Warn "The demo will use the in-repo PD controller."
-}
+if ($LASTEXITCODE -ne 0) { Die "pip install bsk==$BskVersion failed in the Isaac Python - the FSW requires it." }
 
 $isaacImport = & $py -c "import isaacsim; print('isaacsim', getattr(isaacsim, '__file__', 'ok'))"
 if ($LASTEXITCODE -ne 0) { Die "isaacsim does not import in $venv." }

@@ -24,13 +24,10 @@ PYVER="$(tr -d '[:space:]' < "$ROOT/.python-version")"
 echo "[fallback] uv python install ${PYVER} (se downloads=manual)"
 uv python install "$PYVER"
 
-echo "[fallback] uv sync (repo Python; Isaac não entra aqui)"
-if ! uv sync; then
-  echo "[fallback] uv sync com bsk falhou — tentando sem Basilisk (PD in-repo)" >&2
-  uv sync --no-install-package bsk
-fi
+echo "[fallback] uv sync (repo Python; Isaac não entra aqui; bsk obrigatório)"
+uv sync
 
-echo "[fallback] FSW: tenta Basilisk (bsk no uv.lock), senão PD in-repo"
+echo "[fallback] FSW: Basilisk (bsk no uv.lock)"
 echo "[fallback] http://${HOST}:${PORT}/"
 echo "[fallback] aula: D S A · 1–3 T · C 7–0 câmera · Esc reset · M mais"
 exec uv run python "$ROOT/fallback/serve.py" --host "$HOST" --port "$PORT" "$@"

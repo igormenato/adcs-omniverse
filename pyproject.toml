@@ -1,9 +1,9 @@
 [project]
 name = "adcs-omniverse"
 version = "0.1.0"
-description = "CubeSat 2U ADCS demo: Isaac Sim 4.5 viewport + numpy/WebGL fallback"
+description = "CubeSat 2U ADCS demo: Isaac Sim 6.2 viewport + numpy/WebGL fallback"
 readme = "README.md"
-requires-python = ">=3.10,<3.13"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "numpy>=1.26,<2.5",
     "matplotlib>=3.8",
@@ -18,11 +18,47 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["output", "assets"]
+
+[tool.ruff.lint]
+# Default pyflakes/pycodestyle plus import order, bugbear and pyupgrade.
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# Scripts and tests insert `src` into sys.path before importing adcs_sim.
+"tests/**" = ["E402"]
+"fallback/**" = ["E402"]
+"isaac/**" = ["E402"]
+"scripts/**" = ["E402"]
+
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ty.analysis]
+# Basilisk is a SWIG extension: ty misreads payload classes as modules.
+# Isaac/Omni/pxr only exist inside the running simulator.
+replace-imports-with-any = ["Basilisk.**"]
+allowed-unresolved-imports = ["carb.**", "omni.**", "isaacsim.**", "pxr"]
+
+[tool.ty.src]
+include = ["src", "isaac", "fallback", "scripts", "tests"]
+exclude = ["output"]
+
 [tool.uv]
-# Repo Python (fallback, tests, record). Isaac Sim 4.5 keeps its own
-# CPython 3.10 in .venv-isaac and is installed with pip, not this env.
+# Repo Python (fallback, tests, record). Isaac Sim 6.2 keeps its own
+# CPython 3.12 in .venv-isaac and is installed with pip, not this env.
 package = true
 # Override a user-level python-downloads = "manual" so `uv sync` can fetch
-# the 3.10 from .python-version. UV_PYTHON_DOWNLOADS still wins; scripts
+# the 3.12 from .python-version. UV_PYTHON_DOWNLOADS still wins; scripts
 # run `uv python install` first for that case.
 python-downloads = "automatic"
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+    "ty>=1.1.0",
+]

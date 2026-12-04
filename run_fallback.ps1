@@ -75,15 +75,11 @@ Write-Step "uv python install $PyVer (needed when python-downloads is manual)"
 & $uv python install $PyVer
 if ($LASTEXITCODE -ne 0) { Die "uv python install $PyVer failed (exit $LASTEXITCODE)." }
 
-Write-Step "uv sync (repo Python; Isaac Sim is not involved)"
+Write-Step "uv sync (repo Python; Isaac Sim is not involved; bsk required)"
 & $uv sync
-if ($LASTEXITCODE -ne 0) {
-    Write-Warn "uv sync with Basilisk failed; retrying without bsk (in-repo PD controller)."
-    & $uv sync --no-install-package bsk
-    if ($LASTEXITCODE -ne 0) { Die "uv sync failed (exit $LASTEXITCODE)." }
-}
+if ($LASTEXITCODE -ne 0) { Die "uv sync failed (exit $LASTEXITCODE) - bsk is required." }
 
-Write-Step "FSW: Basilisk if bsk is available, otherwise the in-repo PD controller"
+Write-Step "FSW: Basilisk"
 Write-Step "http://${BindHost}:${Port}/"
 Write-Step "class keys: D S A modes | 1-3 T disturbance | C 7-0 camera | Esc reset | M more"
 
@@ -91,7 +87,6 @@ $serveArgs = @()
 if ($null -ne $args -and $args.Count -gt 0) { $serveArgs += $args }
 $serveArgs += @("--host", $BindHost, "--port", [string]$Port)
 
-# The explicit sync above already converged the env; --no-sync keeps uv from
-# retrying the bsk install that the fallback path deliberately skipped.
+# The explicit sync above already converged the env.
 & $uv run --no-sync python (Join-Path $PSScriptRoot "fallback\serve.py") @serveArgs
 exit $LASTEXITCODE
