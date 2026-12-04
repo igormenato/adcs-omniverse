@@ -21,3 +21,9 @@ def test_flare_textures_are_vendored():
     root = Path(__file__).resolve().parents[1]
     for name in FLARE_FILES:
         assert find_flare_texture(name, root) is not None
+
+
+def test_shipped_default_is_4k():
+    root = Path(__file__).resolve().parents[1]
+    found = find_earth_texture(root)
+    assert found is not None and found.name == "earth_atmos_4096.jpg"

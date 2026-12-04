@@ -243,11 +243,12 @@ Escala: se a malha estiver em **mm** (100×100×200) ou **cm** (10×10×20), o l
 
 O fallback WebGL carrega glTF/GLB/OBJ/FBX. USD fica no Isaac; para o HUD no browser, exporte também um `cubesat.glb`.
 
-Terra: o HUD, o Isaac e os stills usam a mesma descoberta de textura. Coloque
-`assets/textures/earth_atmos_4096.jpg` (ou `_8192.jpg`) para uma Terra mais nítida;
-o código escolhe a maior disponível e cai para o `earth_atmos_2048.jpg` enviado.
-Evite 8k no fallback sem GPU. As texturas de lens flare estão em
-`assets/textures/` — o HUD funciona sem rede. Créditos em `ATTRIBUTION.txt`.
+Terra: o padrão enviado é `assets/textures/earth_atmos_4096.jpg` (4096×2048,
+~1 MB); o HUD, o Isaac e os stills usam a mesma descoberta de textura e caem para
+o `earth_atmos_2048.jpg` se o 4k não existir. Evite 8k no fallback sem GPU.
+As texturas de lens flare também estão em `assets/textures/` — o HUD funciona sem
+rede. Créditos e licenças em `ATTRIBUTION.txt` (o 4k é CC BY 4.0 da Solar System
+Scope / INOVE, derivado de NASA Blue Marble).
 
 ## Layout
 
