@@ -15,9 +15,10 @@ from adcs_sim.scene_vis import (
     SUN_RADIUS_VIS,
     sun_visual_pos,
 )
+from adcs_sim.textures import find_earth_texture
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-EARTH_TEX = REPO_ROOT / "assets" / "textures" / "earth_atmos_2048.jpg"
+EARTH_TEX = find_earth_texture(REPO_ROOT)
 
 ARROW_LEN = {"body": 0.42, "sun": 0.55, "b": 0.50, "omega": 0.48, "user": 0.62}
 SUN_LIGHT_INTENSITY = 4200.0
@@ -365,7 +366,7 @@ def build_world(stage) -> dict:
     shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.48)
     shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
     shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set((0.01, 0.02, 0.04))
-    if EARTH_TEX.is_file():
+    if EARTH_TEX is not None:
         tex = UsdShade.Shader.Define(stage, "/World/Earth/Mat/Tex")
         tex.CreateIdAttr("UsdUVTexture")
         tex.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(str(EARTH_TEX))

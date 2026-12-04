@@ -21,6 +21,7 @@ from adcs_sim.hud_copy import keys_help_line
 from adcs_sim.mesh import mesh_info
 from adcs_sim.simulation import AdcsSimulation
 from adcs_sim.telemetry import dump_json
+from adcs_sim.textures import find_earth_texture
 
 WEB = Path(__file__).resolve().parent / "web"
 ASSETS = ROOT / "assets"
@@ -116,7 +117,15 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.path.startswith("/assets/"):
             rel = self.path[len("/assets/") :].split("?")[0]
-            fp = (ASSETS / rel).resolve()
+            if rel == "textures/earth.jpg":
+                # Stable URL: serves the sharpest Earth texture available.
+                found = find_earth_texture(ROOT)
+                if found is None:
+                    self.send_error(404)
+                    return
+                fp = found.resolve()
+            else:
+                fp = (ASSETS / rel).resolve()
             if ASSETS.resolve() not in fp.parents and fp != ASSETS.resolve():
                 self.send_error(404)
                 return
@@ -124,9 +133,12 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_error(404)
                 return
             data = fp.read_bytes()
+            suffix = fp.suffix.lower()
             ctype = (
                 "image/jpeg"
-                if fp.suffix.lower() in {".jpg", ".jpeg"}
+                if suffix in {".jpg", ".jpeg"}
+                else "image/png"
+                if suffix == ".png"
                 else "application/octet-stream"
             )
             self.send_response(200)

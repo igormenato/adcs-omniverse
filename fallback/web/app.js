@@ -222,7 +222,7 @@ scene.add(sunGroup);
 const flareLoader = new THREE.TextureLoader();
 flareLoader.setCrossOrigin("anonymous");
 const lensflare = new Lensflare();
-const FLARE = "https://unpkg.com/three@0.160.0/examples/textures/lensflare";
+const FLARE = "/assets/textures";
 flareLoader.load(`${FLARE}/lensflare0.png`, (tex) => {
   lensflare.addElement(new LensflareElement(tex, 220, 0, new THREE.Color(0xfff1c0)));
 });
@@ -235,7 +235,8 @@ flareLoader.load(`${FLARE}/lensflare2.png`, (tex) => {
 sunLight.add(lensflare);
 
 const texLoader = new THREE.TextureLoader();
-const earthTex = texLoader.load("/assets/textures/earth_atmos_2048.jpg");
+// Stable URL resolved by serve.py to the sharpest local Earth texture.
+const earthTex = texLoader.load("/assets/textures/earth.jpg");
 earthTex.colorSpace = THREE.SRGBColorSpace;
 const earthMat = new THREE.MeshPhongMaterial({
   map: earthTex,

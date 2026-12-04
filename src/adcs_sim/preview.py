@@ -10,9 +10,10 @@ from PIL import Image
 from adcs_sim.hud_copy import mode_badge
 from adcs_sim.math_so3 import dcm_nb
 from adcs_sim.telemetry import Frame
+from adcs_sim.textures import find_earth_texture
 
 REPO = Path(__file__).resolve().parents[2]
-EARTH = REPO / "assets" / "textures" / "earth_atmos_2048.jpg"
+EARTH = find_earth_texture(REPO)
 SAT_SCALE = 5.5
 
 
@@ -33,7 +34,7 @@ def _cube_faces(q: np.ndarray, size=(0.10, 0.10, 0.20), scale=SAT_SCALE):
 
 
 def _earth_bg() -> np.ndarray:
-    if EARTH.is_file():
+    if EARTH is not None:
         img = Image.open(EARTH).convert("RGB")
         w, h = img.size
         # Crop a limb-like region (Pacific / Americas) and darken space around it.

@@ -3,3 +3,10 @@ Source: three.js examples (r160) examples/textures/planets/earth_atmos_2048.jpg
 Upstream: NASA Blue Marble / Visible Earth derived texture as redistributed by the three.js project.
 License of this copy: follows the three.js example texture redistribution (CC / public-domain NASA imagery).
 Used here as a classroom Earth backdrop, not as a photometric sensor model.
+
+For a sharper backdrop, drop earth_atmos_4096.jpg (or _8192.jpg) in this folder;
+the app picks the highest-priority file that exists, falling back to the 2048.
+
+lensflare0.png, lensflare2.png
+Source: three.js examples (r160) examples/textures/lensflare/
+License: three.js MIT license. Vendored locally so the WebGL HUD works offline.
